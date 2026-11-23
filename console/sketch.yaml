@@ -1,0 +1,12 @@
+# Build profile: pins the exact toolchain so any machine builds the same firmware.
+# arduino-cli installs everything listed here automatically on first compile.
+profiles:
+  tiny-console:
+    fqbn: esp32:esp32:esp32c3:CDCOnBoot=cdc,FlashMode=dio
+    platforms:
+      - platform: esp32:esp32 (3.3.12)
+        platform_index_url: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+    libraries:
+      - GFX Library for Arduino (1.6.9)
+
+default_profile: tiny-console
