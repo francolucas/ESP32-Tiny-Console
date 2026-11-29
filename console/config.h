@@ -25,9 +25,7 @@ constexpr uint8_t PIN_TFT_DC   = 8;
 constexpr uint8_t PIN_TFT_CS   = 9;
 constexpr uint8_t PIN_TFT_BLK  = 10;
 
-constexpr uint8_t PIN_ENC_CLK  = 2;
-constexpr uint8_t PIN_ENC_DT   = 1;
-constexpr uint8_t PIN_ENC_SW   = 0;
+constexpr uint8_t PIN_BTN_ACTION = 0;   // Action button to GND, INPUT_PULLUP
 
 constexpr uint8_t PIN_BTN_UP    = 21;
 constexpr uint8_t PIN_BTN_RIGHT = 4;
@@ -38,15 +36,13 @@ constexpr uint8_t PIN_BTN_LEFT  = 20;
 //  INPUT / BACKLIGHT
 // =====================================================================
 constexpr uint32_t DEBOUNCE_MS   = 25;
-constexpr uint32_t LONG_PRESS_MS = 2000;  // hold the encoder switch this long to leave a game (long, so kids don't quit by accident)
-constexpr uint8_t  ENC_TRANSITIONS_PER_DETENT = 4;
-constexpr bool     ENC_REVERSE   = false;
+constexpr uint32_t LONG_PRESS_MS = 2000;  // hold the action button this long to leave a game (long, so kids don't quit by accident)
 
 constexpr uint32_t BL_PWM_HZ   = 5000;
 constexpr uint8_t  BL_PWM_BITS = 8;
 constexpr int      BL_MIN      = 15;      // never fully dark, so the menu stays visible
 constexpr int      BL_MAX      = 255;
-constexpr int      BL_STEP     = 15;
+constexpr int      BL_STEP     = 20;      // brightness step per UP/DOWN while holding Action
 
 // =====================================================================
 //  COLOURS (RGB565)

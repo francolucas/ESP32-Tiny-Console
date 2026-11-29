@@ -1,6 +1,6 @@
 # ESP32 Tiny Console
 
-A pocket game console (menu, Snake, Breakout) on an **ESP32-C3 Super Mini** with a 1.69" ST7789 TFT, a D-pad and a rotary encoder.
+A pocket game console (menu, Snake, Breakout) on an **ESP32-C3 Super Mini** with a 1.69" ST7789 TFT, a D-pad and an action button.
 
 ## Getting started
 
@@ -32,28 +32,25 @@ The first build downloads the exact ESP32 core and display library pinned in [`c
   │  VCC ──► 3.3V    │          │               │
   │  SCL ────────────┼──────────┤ 5          5V │  (unused)
   │                  │          │               │
-  │  SDA ────────────┼──────────┤ 6         GND ├──► GND rail (TFT, KY-040, D-pad)
+  │  SDA ────────────┼──────────┤ 6         GND ├──► GND rail (TFT, buttons)
   │                  │          │               │
-  │  RES ────────────┼──────────┤ 7         3V3 ├──► 3.3V rail (TFT VCC, KY-040 +)
+  │  RES ────────────┼──────────┤ 7         3V3 ├──► 3.3V rail (TFT VCC)
   │                  │          │               │
-  │  DC  ────────────┼──────────┤ 8           4 ├───[ RIGHT ]───► GND
+  │  DC  ────────────┼──────────┤ 8           4 ├───[ RIGHT  ]───► GND
   │                  │          │               │
-  │  CS  ────────────┼──────────┤ 9           3 ├───[ DOWN  ]───► GND
-  │                  │          │               │          ┌───────────────┐
-  │  BLK ────────────┼──────────┤ 10          2 ├──────────┤ CLK           │
-  └──────────────────┘          │               │          │               │
-   GND ◄───[ LEFT ]─────────────┤ 20          1 ├──────────┤ DT    KY-040  │
-                                │               │          │       Encoder │
-   GND ◄───[  UP  ]─────────────┤ 21          0 ├──────────┤ SW            │
-                                └───────────────┘          │               │
-                                                           │ +   ──► 3.3V  │
-                                                           │ GND ──► GND   │
-                                                           └───────────────┘
+  │  CS  ────────────┼──────────┤ 9           3 ├───[  DOWN  ]───► GND
+  │                  │          │               │
+  │  BLK ────────────┼──────────┤ 10          2 │  (unused — strapping pin)
+  └──────────────────┘          │               │
+   GND ◄───[ LEFT ]─────────────┤ 20          1 │  (unused)
+                                │               │
+   GND ◄───[  UP  ]─────────────┤ 21          0 ├───[ ACTION ]───► GND
+                                └───────────────┘
 ```
 
-- **Power:** Both the ST7789V2 display and the KY-040 encoder run on **3.3V** (not 5V).
-- **Buttons:** Each D-pad switch (`UP`, `DOWN`, `LEFT`, `RIGHT`) connects its GPIO directly to `GND` using internal `INPUT_PULLUP` — no external resistors needed.
-- **Boot pins:** Don't hold **UP** (GPIO21) during reset, and let the encoder rest in a detent (GPIO2 HIGH) at boot. GPIO8 also drives the onboard LED, so it flickers during SPI traffic.
+- **Power:** The ST7789V2 display runs on **3.3V** (not 5V).
+- **Buttons:** All 5 buttons (`UP`, `DOWN`, `LEFT`, `RIGHT`, `ACTION`) connect their GPIO directly to `GND` using internal `INPUT_PULLUP` — no external resistors needed.
+- **Boot pins:** **GPIO2** is intentionally left unused because it is a strapping pin that must stay HIGH at reset. Don't hold **UP** (GPIO21) during reset. GPIO8 also drives the onboard LED, so it flickers during SPI traffic.
 
 See [`docs/hardware.md`](docs/hardware.md) for the full pin table, display settings, and `hwtest` bring-up checklist.
 

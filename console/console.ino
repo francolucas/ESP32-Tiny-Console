@@ -7,11 +7,11 @@
   Libs  : "GFX Library for Arduino" (Arduino_GFX) >= 1.5
 
   Controls
-    Menu     : turn knob or UP/DOWN to select, click knob or RIGHT to play,
-               hold knob + turn to change brightness
-    In game  : click knob = pause (Breakout: launch ball), hold knob = back to menu
+    Menu     : D-pad UP/DOWN to select, Action button or RIGHT to play,
+               hold Action + UP/DOWN to change brightness
+    In game  : Action button = pause (Breakout: launch ball), hold Action = back to menu
     Snake    : D-pad steers
-    Breakout : knob moves the paddle
+    Breakout : D-pad LEFT/RIGHT moves the paddle
 */
 
 #include "hal.h"
@@ -27,6 +27,7 @@ static int activeGame = -1;  // -1 = menu
 
 void setup() {
   Serial.setTxBufferSize(2048);
+  Serial.setTxTimeoutMs(0);  // never block when no serial monitor is attached
   Serial.begin(115200);
   randomSeed(esp_random());
   Hal::begin();

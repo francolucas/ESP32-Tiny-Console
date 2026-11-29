@@ -6,7 +6,7 @@
   Libs  : "GFX Library for Arduino" (Arduino_GFX) >= 1.5
 
   Boot: display self-test (colour fills, then edge border + corner markers),
-  then a live status screen for the D-pad, rotary encoder and backlight.
+  then a live status screen for the D-pad, action button and backlight.
   Every event is also logged to Serial (USB CDC, 115200) so the inputs can be
   checked even if the display isn't working.
 */
@@ -48,9 +48,7 @@ constexpr uint8_t PIN_TFT_DC   = 8;   // also drives the Super Mini's onboard LE
 constexpr uint8_t PIN_TFT_CS   = 9;
 constexpr uint8_t PIN_TFT_BLK  = 10;
 
-constexpr uint8_t PIN_ENC_CLK  = 2;
-constexpr uint8_t PIN_ENC_DT   = 1;
-constexpr uint8_t PIN_ENC_SW   = 0;
+constexpr uint8_t PIN_BTN_ACTION = 0;
 
 constexpr uint8_t PIN_BTN_UP    = 21;
 constexpr uint8_t PIN_BTN_RIGHT = 4;
@@ -62,15 +60,11 @@ constexpr uint8_t PIN_BTN_LEFT  = 20;
 // =====================================================================
 constexpr uint32_t DEBOUNCE_MS = 25;
 
-// Quadrature transitions per mechanical detent. KY-040 is normally 4 (one full
-// cycle per click, resting at CLK=DT=HIGH). Set to 2 if one click counts as 2 steps.
-constexpr uint8_t ENC_TRANSITIONS_PER_DETENT = 4;
-constexpr bool    ENC_REVERSE = false;  // set true if clockwise counts down
-
 constexpr uint32_t BL_PWM_HZ   = 5000;
 constexpr uint8_t  BL_PWM_BITS = 8;
-constexpr int      BL_STEP     = 15;    // per detent while the encoder switch is held
+constexpr int      BL_MIN      = 15;
 constexpr int      BL_MAX      = 255;
+constexpr int      BL_STEP     = 20;    // per UP/DOWN while holding ACTION
 
 // RGB565 colours (defined locally so we don't depend on library colour macro names)
 constexpr uint16_t C_BLACK  = 0x0000;
@@ -109,7 +103,7 @@ Arduino_GFX *gfx = new Arduino_ILI9341(bus, PIN_TFT_RST, TFT_ROTATION, TFT_IPS);
 // =====================================================================
 //  BUTTONS (polled, software debounced, active LOW)
 // =====================================================================
-enum ButtonId { BTN_UP, BTN_RIGHT, BTN_DOWN, BTN_LEFT, BTN_ENC_SW, BTN_COUNT };
+enum ButtonId { BTN_UP, BTN_RIGHT, BTN_DOWN, BTN_LEFT, BTN_ACTION, BTN_COUNT };
 
 struct Button {
   const char *name;
@@ -124,7 +118,7 @@ Button buttons[BTN_COUNT] = {
   {"RIGHT", PIN_BTN_RIGHT},
   {"DOWN", PIN_BTN_DOWN},
   {"LEFT", PIN_BTN_LEFT},
-  {"ENC SW", PIN_ENC_SW},
+  {"ACTION", PIN_BTN_ACTION},
 };
 
 // Returns true when the debounced state changes.
@@ -142,55 +136,16 @@ bool updateButton(Button &b, uint32_t now) {
 }
 
 // =====================================================================
-//  ROTARY ENCODER (interrupt-driven quadrature state machine)
-// =====================================================================
-// Indexed by (prev << 2) | curr, where state = (CLK << 1) | DT.
-// Valid single-bit transitions give +1/-1; no change and invalid double jumps
-// (missed edge or bounce) give 0, so contact bounce cancels itself out.
-static const int8_t kQuadTable[16] = {
-   0, -1, +1,  0,
-  +1,  0,  0, -1,
-  -1,  0,  0, +1,
-   0, +1, -1,  0,
-};
-
-volatile int32_t encDetents = 0;  // written only by the ISR; 32-bit aligned reads are atomic
-static uint8_t encPrev = 0b11;
-static int8_t encAccum = 0;
-
-void IRAM_ATTR onEncoderEdge() {
-  uint8_t curr = (digitalRead(PIN_ENC_CLK) << 1) | digitalRead(PIN_ENC_DT);
-  if (curr == encPrev) return;
-  encAccum += kQuadTable[(encPrev << 2) | curr];
-  encPrev = curr;
-
-  // Commit a step only when the encoder is back at a detent rest position, and
-  // only if it travelled at least half a detent in one direction.
-  bool atRest = curr == 0b11 || (ENC_TRANSITIONS_PER_DETENT == 2 && curr == 0b00);
-  if (atRest) {
-    const int8_t half = ENC_TRANSITIONS_PER_DETENT / 2;
-    if (encAccum >= half) encDetents = encDetents + 1;
-    else if (encAccum <= -half) encDetents = encDetents - 1;
-    encAccum = 0;
-  }
-}
-
-// =====================================================================
 //  APP STATE
 // =====================================================================
-int32_t encSeen = 0;        // encDetents value already processed
-int32_t encPosition = 0;
-int8_t encLastDir = 0;      // +1 CW, -1 CCW, 0 none yet
-uint32_t encClicks = 0;
-bool encSwUsedAsModifier = false;  // turned while held -> release isn't a click
+uint32_t actionClicks = 0;
+bool actionUsedAsModifier = false;  // UP/DOWN pressed while held -> release isn't a click
 int backlight = BL_MAX;
 
 // What is currently on screen; -1 / sentinel values force the first draw.
 struct Shown {
   int8_t btn[4] = {-1, -1, -1, -1};
-  int32_t pos = INT32_MIN;
-  int8_t dir = 99;
-  int8_t sw = -1;
+  int8_t action = -1;
   int64_t clicks = -1;
   int bl = -1;
 } shown;
@@ -206,7 +161,7 @@ int16_t barX, barY, barW, barH;
 //  BACKLIGHT
 // =====================================================================
 void setBacklight(int level) {
-  backlight = constrain(level, 0, BL_MAX);
+  backlight = constrain(level, BL_MIN, BL_MAX);
   ledcWrite(PIN_TFT_BLK, backlight);
 }
 
@@ -290,10 +245,9 @@ void drawStaticLayout() {
   gfx->print("HW TEST");
   gfx->drawFastHLine(0, 26, W, C_DKGREY);
 
-  drawLabel(colX, 36, "ENC POS");
-  drawLabel(colX, 80, "LAST TURN");
-  drawLabel(colX, 114, "ENC SW / CLICKS");
-  drawLabel(barX, barY - 12, "BACKLIGHT (SW + turn)");
+  drawLabel(colX, 46, "ACTION BUTTON");
+  drawLabel(colX, 108, "ACTION CLICKS");
+  drawLabel(barX, barY - 12, "BACKLIGHT (ACTION + U/D)");
   gfx->drawRect(barX, barY, barW, barH, C_WHITE);
 }
 
@@ -309,35 +263,22 @@ void drawPadButton(int i, bool on) {
   gfx->print(kLetters[i]);
 }
 
-void drawPosition(int32_t pos) {
-  char buf[12];
-  snprintf(buf, sizeof(buf), "%-6ld", (long)pos);  // fixed width so old digits get overwritten
-  gfx->setTextSize(bigText);
-  gfx->setTextColor(C_WHITE, C_BLACK);
-  gfx->setCursor(colX, 48);
-  gfx->print(buf);
-}
-
-void drawDirection(int8_t dir) {
-  const char *text = dir > 0 ? "CW  >" : dir < 0 ? "CCW <" : "--   ";
+void drawAction(bool on) {
+  const int16_t r = 14;
+  gfx->fillCircle(colX + r, 78, r - 1, on ? C_GREEN : C_DKGREY);
+  gfx->drawCircle(colX + r, 78, r, C_WHITE);
   gfx->setTextSize(2);
-  gfx->setTextColor(dir == 0 ? C_GREY : C_CYAN, C_BLACK);
-  gfx->setCursor(colX, 92);
-  gfx->print(text);
-}
-
-void drawSwitch(bool on) {
-  const int16_t r = 9;
-  gfx->fillCircle(colX + r, 136, r - 1, on ? C_GREEN : C_DKGREY);
-  gfx->drawCircle(colX + r, 136, r, C_WHITE);
+  gfx->setTextColor(on ? C_GREEN : C_GREY, C_BLACK);
+  gfx->setCursor(colX + 38, 71);
+  gfx->print(on ? "DOWN" : "UP  ");
 }
 
 void drawClicks(uint32_t clicks) {
   char buf[12];
-  snprintf(buf, sizeof(buf), "%-5lu", (unsigned long)clicks);
-  gfx->setTextSize(2);
+  snprintf(buf, sizeof(buf), "%-6lu", (unsigned long)clicks);
+  gfx->setTextSize(bigText);
   gfx->setTextColor(C_WHITE, C_BLACK);
-  gfx->setCursor(colX + 28, 129);
+  gfx->setCursor(colX, 122);
   gfx->print(buf);
 }
 
@@ -361,11 +302,9 @@ void refreshStatus() {
     int8_t on = buttons[i].pressed;
     if (shown.btn[i] != on) { drawPadButton(i, on); shown.btn[i] = on; }
   }
-  if (shown.pos != encPosition) { drawPosition(encPosition); shown.pos = encPosition; }
-  if (shown.dir != encLastDir) { drawDirection(encLastDir); shown.dir = encLastDir; }
-  int8_t sw = buttons[BTN_ENC_SW].pressed;
-  if (shown.sw != sw) { drawSwitch(sw); shown.sw = sw; }
-  if (shown.clicks != encClicks) { drawClicks(encClicks); shown.clicks = encClicks; }
+  int8_t act = buttons[BTN_ACTION].pressed;
+  if (shown.action != act) { drawAction(act); shown.action = act; }
+  if (shown.clicks != actionClicks) { drawClicks(actionClicks); shown.clicks = actionClicks; }
   if (shown.bl != backlight) { drawBacklight(backlight); shown.bl = backlight; }
 }
 
@@ -377,37 +316,22 @@ void handleButtons(uint32_t now) {
     Button &b = buttons[i];
     if (!updateButton(b, now)) continue;
 
-    if (i != BTN_ENC_SW) {
+    if (i != BTN_ACTION) {
       Serial.printf("%s %s\n", b.name, b.pressed ? "pressed" : "released");
+      if (b.pressed && buttons[BTN_ACTION].pressed && (i == BTN_UP || i == BTN_DOWN)) {
+        actionUsedAsModifier = true;
+        int step = i == BTN_UP ? +1 : -1;
+        setBacklight(backlight + step * BL_STEP);
+        Serial.printf("BL %s -> %d/255\n", step > 0 ? "up" : "down", backlight);
+      }
     } else if (b.pressed) {
-      encSwUsedAsModifier = false;
-      Serial.println("ENC SW pressed");
-    } else if (encSwUsedAsModifier) {
-      Serial.println("ENC SW released (used for brightness, not counted as a click)");
+      actionUsedAsModifier = false;
+      Serial.println("ACTION pressed");
+    } else if (actionUsedAsModifier) {
+      Serial.println("ACTION released (used for brightness, not counted as a click)");
     } else {
-      encClicks++;
-      Serial.printf("ENC SW released -> click #%lu\n", (unsigned long)encClicks);
-    }
-  }
-}
-
-void handleEncoder() {
-  int32_t detents = encDetents;
-  int32_t delta = detents - encSeen;
-  encSeen = detents;
-  if (ENC_REVERSE) delta = -delta;
-  if (delta == 0) return;
-
-  const int8_t step = delta > 0 ? 1 : -1;
-  for (int32_t i = 0; i != delta; i += step) {
-    if (buttons[BTN_ENC_SW].pressed) {
-      encSwUsedAsModifier = true;
-      setBacklight(backlight + step * BL_STEP);
-      Serial.printf("BL %s -> %d/255\n", step > 0 ? "up" : "down", backlight);
-    } else {
-      encPosition += step;
-      encLastDir = step;
-      Serial.printf("ENC %+d (pos %ld)\n", step, (long)encPosition);
+      actionClicks++;
+      Serial.printf("ACTION released -> click #%lu\n", (unsigned long)actionClicks);
     }
   }
 }
@@ -433,25 +357,22 @@ void printBootReport() {
   Serial.printf("TFT pins: SCLK=%d MOSI=%d RST=%d DC=%d CS=%d BLK=%d\n", PIN_TFT_SCLK, PIN_TFT_MOSI,
                 PIN_TFT_RST, PIN_TFT_DC, PIN_TFT_CS, PIN_TFT_BLK);
 
-  // Idle levels catch wiring faults: every input should read 1 with nothing pressed.
-  Serial.println("Idle input levels (expect 1 with nothing pressed/turning):");
+  // Idle levels catch wiring faults: every button should read 1 with nothing pressed.
+  Serial.println("Idle input levels (expect 1 with nothing pressed):");
   for (const Button &b : buttons) {
     Serial.printf("  %-6s GPIO%-2d = %d%s\n", b.name, b.pin, digitalRead(b.pin),
                   digitalRead(b.pin) ? "" : "   <-- LOW at idle: check wiring / short to GND");
   }
-  Serial.printf("  ENC CLK GPIO%-2d = %d\n", PIN_ENC_CLK, digitalRead(PIN_ENC_CLK));
-  Serial.printf("  ENC DT  GPIO%-2d = %d\n", PIN_ENC_DT, digitalRead(PIN_ENC_DT));
 }
 
 void setup() {
   Serial.setTxBufferSize(2048);  // default USB CDC buffer is small and drops the boot report burst
+  Serial.setTxTimeoutMs(0);      // never block when no serial monitor is attached
   Serial.begin(115200);
   uint32_t start = millis();
   while (!Serial && millis() - start < 3000) delay(10);  // give the USB CDC host a moment to attach
 
   for (Button &b : buttons) pinMode(b.pin, INPUT_PULLUP);
-  pinMode(PIN_ENC_CLK, INPUT_PULLUP);  // KY-040 has its own 10k pull-ups; these are harmless backup
-  pinMode(PIN_ENC_DT, INPUT_PULLUP);
   delay(5);
   printBootReport();
 
@@ -460,10 +381,6 @@ void setup() {
     b.pressed = b.rawPressed = digitalRead(b.pin) == LOW;
     b.lastChangeMs = now;
   }
-
-  encPrev = (digitalRead(PIN_ENC_CLK) << 1) | digitalRead(PIN_ENC_DT);
-  attachInterrupt(digitalPinToInterrupt(PIN_ENC_CLK), onEncoderEdge, CHANGE);
-  attachInterrupt(digitalPinToInterrupt(PIN_ENC_DT), onEncoderEdge, CHANGE);
 
   if (!ledcAttach(PIN_TFT_BLK, BL_PWM_HZ, BL_PWM_BITS)) {
     Serial.println("ERROR: ledcAttach failed for backlight pin");
@@ -477,12 +394,11 @@ void setup() {
   drawStaticLayout();
   refreshStatus();
 
-  Serial.println("Ready. Press buttons / turn the encoder. Hold ENC SW + turn = backlight.");
+  Serial.println("Ready. Press buttons. Hold ACTION + UP/DOWN = backlight.");
 }
 
 void loop() {
   handleButtons(millis());
-  handleEncoder();
   refreshStatus();
   delay(2);
 }

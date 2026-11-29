@@ -125,7 +125,7 @@ void gameOver(bool won) {
                 (unsigned long)score);
   char line[24];
   snprintf(line, sizeof(line), newBest ? "NEW BEST %lu" : "SCORE %lu", (unsigned long)score);
-  Ui::dialog(won ? "YOU WIN" : "GAME OVER", won ? C_GREEN : C_RED, line, "CLICK: AGAIN   HOLD: MENU");
+  Ui::dialog(won ? "YOU WIN" : "GAME OVER", won ? C_GREEN : C_RED, line, "PRESS: AGAIN   HOLD: MENU");
 }
 
 void step() {
@@ -177,10 +177,10 @@ void step() {
 void snakeBegin() { reset(); }
 
 bool snakeUpdate(uint32_t now) {
-  if (Input::encLongPress()) return false;
+  if (Input::actionLongPress()) return false;
 
   if (state == OVER) {
-    if (Input::encClick()) reset();
+    if (Input::actionClick()) reset();
     return true;
   }
 
@@ -200,7 +200,7 @@ bool snakeUpdate(uint32_t now) {
     return true;
   }
 
-  if (Input::encClick()) {
+  if (Input::actionClick()) {
     state = state == PAUSED ? PLAYING : PAUSED;
     drawHud(state == PAUSED ? "PAUSED" : nullptr);
     lastStepMs = now;

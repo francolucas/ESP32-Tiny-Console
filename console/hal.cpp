@@ -10,36 +10,6 @@ Arduino_GFX *gfx = new Arduino_ST7789(bus, PIN_TFT_RST, TFT_ROTATION, TFT_IPS, T
                                       TFT_COL_OFFSET1, TFT_ROW_OFFSET1, TFT_COL_OFFSET2, TFT_ROW_OFFSET2);
 
 // =====================================================================
-//  ENCODER (interrupt-driven quadrature state machine, same as hwtest)
-// =====================================================================
-// Indexed by (prev << 2) | curr, where state = (CLK << 1) | DT.
-static const int8_t kQuadTable[16] = {
-   0, -1, +1,  0,
-  +1,  0,  0, -1,
-  -1,  0,  0, +1,
-   0, +1, -1,  0,
-};
-
-static volatile int32_t encDetents = 0;  // written only by the ISR
-static uint8_t encPrev = 0b11;
-static int8_t encAccum = 0;
-
-static void IRAM_ATTR onEncoderEdge() {
-  uint8_t curr = (digitalRead(PIN_ENC_CLK) << 1) | digitalRead(PIN_ENC_DT);
-  if (curr == encPrev) return;
-  encAccum += kQuadTable[(encPrev << 2) | curr];
-  encPrev = curr;
-
-  bool atRest = curr == 0b11 || (ENC_TRANSITIONS_PER_DETENT == 2 && curr == 0b00);
-  if (atRest) {
-    const int8_t half = ENC_TRANSITIONS_PER_DETENT / 2;
-    if (encAccum >= half) encDetents = encDetents + 1;
-    else if (encAccum <= -half) encDetents = encDetents - 1;
-    encAccum = 0;
-  }
-}
-
-// =====================================================================
 //  HAL
 // =====================================================================
 static Preferences prefs;
@@ -50,10 +20,6 @@ namespace Input { void begin(); }
 void Hal::begin() {
   prefs.begin("console", false);
   Input::begin();
-
-  encPrev = (digitalRead(PIN_ENC_CLK) << 1) | digitalRead(PIN_ENC_DT);
-  attachInterrupt(digitalPinToInterrupt(PIN_ENC_CLK), onEncoderEdge, CHANGE);
-  attachInterrupt(digitalPinToInterrupt(PIN_ENC_DT), onEncoderEdge, CHANGE);
 
   ledcAttach(PIN_TFT_BLK, BL_PWM_HZ, BL_PWM_BITS);
   setBacklight(Storage::getU32("backlight", BL_MAX));
@@ -80,13 +46,11 @@ struct Button {
   uint32_t lastChangeMs;
 };
 
-Button buttons[BTN_COUNT] = {{PIN_BTN_UP}, {PIN_BTN_RIGHT}, {PIN_BTN_DOWN}, {PIN_BTN_LEFT}, {PIN_ENC_SW}};
+Button buttons[BTN_COUNT] = {{PIN_BTN_UP}, {PIN_BTN_RIGHT}, {PIN_BTN_DOWN}, {PIN_BTN_LEFT}, {PIN_BTN_ACTION}};
 uint8_t pressedEdges = 0;   // bit per Btn
 uint8_t releasedEdges = 0;
-int32_t encSeen = 0;
-int32_t encStep = 0;
-uint32_t encDownMs = 0;
-bool encConsumed = false;   // current press already turned into a long press / modifier / screen change
+uint32_t actionDownMs = 0;
+bool actionConsumed = false; // current press already turned into a long press / modifier / screen change
 bool clickEvent = false;
 bool longEvent = false;
 }  // namespace
@@ -96,23 +60,17 @@ void Input::begin() {
   for (Button &b : buttons) {
     pinMode(b.pin, INPUT_PULLUP);
   }
-  pinMode(PIN_ENC_CLK, INPUT_PULLUP);
-  pinMode(PIN_ENC_DT, INPUT_PULLUP);
   delay(5);
   for (Button &b : buttons) {
     b.pressed = b.rawPressed = digitalRead(b.pin) == LOW;
     b.lastChangeMs = now;
   }
-  encConsumed = buttons[BTN_ENC].pressed;  // ignore a switch already held at boot
+  actionConsumed = buttons[BTN_ACTION].pressed;  // ignore a button already held at boot
 }
 
 void Input::update(uint32_t now) {
   pressedEdges = releasedEdges = 0;
   clickEvent = longEvent = false;
-
-  int32_t detents = encDetents;
-  encStep = ENC_REVERSE ? encSeen - detents : detents - encSeen;
-  encSeen = detents;
 
   for (int i = 0; i < BTN_COUNT; i++) {
     Button &b = buttons[i];
@@ -127,35 +85,30 @@ void Input::update(uint32_t now) {
     else releasedEdges |= 1 << i;
   }
 
-  Button &sw = buttons[BTN_ENC];
-  if (pressedEdges & (1 << BTN_ENC)) {
-    encDownMs = now;
-    encConsumed = false;
+  Button &act = buttons[BTN_ACTION];
+  if (pressedEdges & (1 << BTN_ACTION)) {
+    actionDownMs = now;
+    actionConsumed = false;
   }
-  if (sw.pressed) {
-    if (encStep != 0) encConsumed = true;  // turned while held: used as a modifier
-    if (!encConsumed && now - encDownMs >= LONG_PRESS_MS) {
-      longEvent = true;
-      encConsumed = true;
-    }
+  if (act.pressed && !actionConsumed && now - actionDownMs >= LONG_PRESS_MS) {
+    longEvent = true;
+    actionConsumed = true;
   }
-  if ((releasedEdges & (1 << BTN_ENC)) && !encConsumed) clickEvent = true;
+  if ((releasedEdges & (1 << BTN_ACTION)) && !actionConsumed) clickEvent = true;
 }
 
 bool Input::held(Btn b) { return buttons[b].pressed; }
 bool Input::pressed(Btn b) { return pressedEdges & (1 << b); }
 bool Input::released(Btn b) { return releasedEdges & (1 << b); }
 bool Input::anyDpadPressed() { return pressedEdges & 0x0F; }
-int32_t Input::encDelta() { return encStep; }
-bool Input::encClick() { return clickEvent; }
-bool Input::encLongPress() { return longEvent; }
+bool Input::actionClick() { return clickEvent; }
+bool Input::actionLongPress() { return longEvent; }
+void Input::consumeAction() { actionConsumed = true; }
 
 void Input::clear() {
-  encSeen = encDetents;
-  encStep = 0;
   pressedEdges = releasedEdges = 0;
   clickEvent = longEvent = false;
-  encConsumed = true;  // a switch press in progress must not click on the new screen
+  actionConsumed = true;  // a button press in progress must not click on the new screen
 }
 
 // =====================================================================

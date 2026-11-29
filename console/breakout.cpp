@@ -1,5 +1,6 @@
 #include "hal.h"
 #include "games.h"
+#include <math.h>
 
 namespace {
 constexpr int16_t HUD_H = 20;
@@ -10,8 +11,7 @@ constexpr int16_t GAP = 2;
 constexpr int16_t PADDLE_H = 6;
 constexpr int16_t BALL = 5;
 constexpr int16_t HINT_H = 16;
-constexpr int16_t PADDLE_STEP = 14;   // px per encoder detent: one knob turn (20 detents) ~ full width
-constexpr int16_t PADDLE_SPEED = 10;  // max px per frame the paddle glides toward the knob position
+constexpr int16_t PADDLE_SPEED = 5;   // px per frame while holding D-pad LEFT/RIGHT (60 fps -> 300 px/s)
 constexpr uint32_t FRAME_MS = 16;     // ~60 fps physics
 constexpr float MAX_BOUNCE = 1.05f;   // ~60 degrees from vertical at the paddle edges
 const char *const BEST_KEY = "best_brk";
@@ -38,7 +38,7 @@ bool bricks[ROWS][COLS];
 int bricksLeft;
 float bx, by, vx, vy, speed;
 int16_t ballDrawnX = -1, ballDrawnY = -1;  // -1 = not on screen
-int16_t paddleX, paddleTarget, paddleDrawnX = -1;
+int16_t paddleX, paddleDrawnX = -1;
 uint32_t score, best, lastFrameMs;
 int lives, level;
 State state;
@@ -149,7 +149,7 @@ void gameOver() {
                 (unsigned long)score, level);
   char line[24];
   snprintf(line, sizeof(line), newBest ? "NEW BEST %lu" : "SCORE %lu", (unsigned long)score);
-  Ui::dialog("GAME OVER", C_RED, line, "CLICK: AGAIN   HOLD: MENU");
+  Ui::dialog("GAME OVER", C_RED, line, "PRESS: AGAIN   HOLD: MENU");
 }
 
 void loseLife() {
@@ -157,7 +157,7 @@ void loseLife() {
   eraseBall();
   drawHud();
   if (lives <= 0) gameOver();
-  else serve("CLICK TO LAUNCH");
+  else serve("PRESS TO LAUNCH");
 }
 
 void nextLevel() {
@@ -167,7 +167,7 @@ void nextLevel() {
   buildBricks();
   drawHud();
   char hint[24];
-  snprintf(hint, sizeof(hint), "LEVEL %d - CLICK", level);
+  snprintf(hint, sizeof(hint), "LEVEL %d - PRESS", level);
   serve(hint);
 }
 
@@ -228,8 +228,8 @@ void physicsFrame() {
 }
 
 void movePaddle() {
-  const int16_t dx = constrain(paddleTarget - paddleX, -PADDLE_SPEED, PADDLE_SPEED);
-  paddleX += dx;
+  const int8_t dir = (Input::held(BTN_RIGHT) ? 1 : 0) - (Input::held(BTN_LEFT) ? 1 : 0);
+  paddleX = constrain(paddleX + dir * PADDLE_SPEED, fieldL, fieldR - paddleW);
 }
 
 void reset() {
@@ -256,14 +256,14 @@ void reset() {
   level = 1;
   speed = tuning.speedStart;
   best = Storage::getU32(bestKey(BEST_KEY), 0);
-  paddleX = paddleTarget = (fieldL + fieldR - paddleW) / 2;
+  paddleX = (fieldL + fieldR - paddleW) / 2;
   paddleDrawnX = -1;
   ballDrawnX = -1;
 
   buildBricks();
   drawHud();
   drawPaddle();
-  serve("CLICK TO LAUNCH");
+  serve("PRESS TO LAUNCH");
   drawBall();
   lastFrameMs = millis();
 }
@@ -272,18 +272,14 @@ void reset() {
 void breakoutBegin() { reset(); }
 
 bool breakoutUpdate(uint32_t now) {
-  if (Input::encLongPress()) return false;
+  if (Input::actionLongPress()) return false;
 
   if (state == OVER) {
-    if (Input::encClick()) reset();
+    if (Input::actionClick()) reset();
     return true;
   }
 
-  if (state != PAUSED) {
-    paddleTarget = constrain(paddleTarget + Input::encDelta() * PADDLE_STEP, fieldL, fieldR - paddleW);
-  }
-
-  if (Input::encClick()) {
+  if (Input::actionClick()) {
     if (state == SERVE) {
       launch();
     } else if (state == PLAYING) {

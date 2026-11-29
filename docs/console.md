@@ -4,16 +4,16 @@
 
 | Where | Control | Action |
 |---|---|---|
-| Menu | Turn knob, or UP / DOWN | Select a game |
-| Menu | Click knob, or RIGHT | Play |
-| Menu | Hold knob and turn | Brightness (saved) |
-| Menu, LEVEL row | Click knob, or LEFT / RIGHT | Change difficulty: EASY / NORMAL / HARD (saved) |
+| Menu | D-pad UP / DOWN | Select a game |
+| Menu | Action button, or RIGHT | Play |
+| Menu | Hold Action button + UP / DOWN | Brightness (saved on release) |
+| Menu, LEVEL row | Action button, or LEFT / RIGHT | Change difficulty: EASY / NORMAL / HARD (saved) |
 | Snake | D-pad | Steer |
-| Breakout | Turn knob | Move the paddle |
-| Breakout | Click knob (ball on paddle) | Launch the ball |
-| Any game | Click knob | Pause / resume |
-| Any game | Hold knob for 2 s | Back to the menu |
-| Game over | Click knob | Play again |
+| Breakout | D-pad LEFT / RIGHT | Move the paddle |
+| Breakout | Action button (ball on paddle) | Launch the ball |
+| Any game | Action button | Pause / resume |
+| Any game | Hold Action button for 2 s | Back to the menu |
+| Game over | Action button | Play again |
 
 High scores, brightness and difficulty are stored in flash (NVS), so they survive power-off. Each difficulty keeps its own high scores.
 
@@ -33,4 +33,4 @@ To fine-tune, edit the `kTuning` table at the top of `console/snake.cpp` or `con
 
 Each game is a `begin()` / `update(now)` pair in its own `.cpp` file. `update` returns `false` when the player wants to leave. Declare the pair in `console/games.h` and add a line to `kGames[]` in `console/console.ino`; the menu picks it up automatically. `hal.h` provides the display (`gfx`), debounced input (`Input::`), high-score storage (`Storage::`) and text helpers (`Ui::`).
 
-Hardware settings (pins, display, encoder, backlight) live in `console/config.h`.
+Hardware settings (pins, display, backlight) live in `console/config.h`.

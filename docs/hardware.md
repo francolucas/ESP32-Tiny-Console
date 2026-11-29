@@ -1,6 +1,6 @@
 # Hardware
 
-ESP32-C3 Super Mini · 1.69" 240×280 ST7789V2 TFT · KY-040 rotary encoder · 4-button D-pad.
+ESP32-C3 Super Mini · 1.69" 240×280 ST7789V2 TFT · Action button · 4-button D-pad.
 
 ## Pin map
 
@@ -12,15 +12,15 @@ ESP32-C3 Super Mini · 1.69" 240×280 ST7789V2 TFT · KY-040 rotary encoder · 4
 | TFT data/command    | DC        | 8    | Strapping pin; also drives the onboard LED, which flickers during SPI traffic |
 | TFT chip select     | CS        | 9    | Strapping pin (BOOT button) |
 | TFT backlight       | BLK       | 10   | LEDC PWM, 5 kHz, 8-bit |
-| Encoder CLK         | CLK       | 2    | Strapping pin; must be HIGH at reset (the KY-040 rest state is HIGH) |
-| Encoder DT          | DT        | 1    | |
-| Encoder switch      | SW        | 0    | INPUT_PULLUP |
+| *(unused)*          | —         | 2    | Strapping pin (must be HIGH at reset); intentionally left unconnected |
+| *(unused)*          | —         | 1    | Free GPIO / ADC1_CH1 |
+| Action button       | —         | 0    | To GND, INPUT_PULLUP |
 | D-pad UP            | —         | 21   | To GND, INPUT_PULLUP. This is UART0 TX: don't hold it during reset |
 | D-pad RIGHT         | —         | 4    | To GND, INPUT_PULLUP |
 | D-pad DOWN          | —         | 3    | To GND, INPUT_PULLUP |
 | D-pad LEFT          | —         | 20   | To GND, INPUT_PULLUP. This is UART0 RX |
 
-The display and the KY-040 are both powered from 3.3V. GPIO20 and GPIO21 are used as buttons, so Serial runs over native USB CDC (USB CDC On Boot must be enabled).
+The display is powered from 3.3V. GPIO20 and GPIO21 are used as buttons, so Serial runs over native USB CDC (USB CDC On Boot must be enabled).
 
 ## Display settings
 
@@ -38,12 +38,11 @@ If the backlight comes on but nothing is ever drawn, try the `Arduino_HWSPI` bus
 
 Run it whenever the wiring changes: `make flash SKETCH=hwtest`, then `make monitor`.
 
-On boot it runs a display self-test: red, green, blue, white and black fills, then a border with coloured corner markers. After that it shows a live status screen for the D-pad, the rotary encoder and the backlight. Every event is also logged to Serial (115200 baud), so you can test the inputs even if the display doesn't work.
+On boot it runs a display self-test: red, green, blue, white and black fills, then a border with coloured corner markers. After that it shows a live status screen for the D-pad, the action button and the backlight. Every event is also logged to Serial (115200 baud), so you can test the inputs even if the display doesn't work.
 
 What to check:
 
-1. The Serial boot report shows every input idling at `1`. A `0` means a short or a miswired button.
+1. The Serial boot report shows every button idling at `1`. A `0` means a short or a miswired button.
 2. The self-test colours appear in order: red, green, blue, white, black. Then the border is visible on all four edges, with corner markers TL=red, TR=green, BL=blue, BR=yellow.
 3. Each D-pad box lights up while its button is held, and Serial shows `UP pressed` / `UP released`.
-4. Each encoder detent changes the position by exactly 1 (`ENC +1 (pos 14)`). If one click counts as 2, set `ENC_TRANSITIONS_PER_DETENT = 2`. If the direction is backwards, set `ENC_REVERSE = true`.
-5. Clicking the encoder switch lights the indicator and increments the click counter on release. Holding the switch and turning changes the backlight bar and the actual brightness. A press used this way isn't counted as a click.
+4. Pressing the action button lights the indicator and increments the click counter on release. Holding the action button and pressing `UP` or `DOWN` changes the backlight bar and the actual brightness. A press used this way isn't counted as a click.

@@ -4,10 +4,10 @@
 
 extern Arduino_GFX *gfx;
 
-enum Btn : uint8_t { BTN_UP, BTN_RIGHT, BTN_DOWN, BTN_LEFT, BTN_ENC, BTN_COUNT };
+enum Btn : uint8_t { BTN_UP, BTN_RIGHT, BTN_DOWN, BTN_LEFT, BTN_ACTION, BTN_COUNT };
 
 namespace Hal {
-void begin();                 // pins, encoder interrupts, backlight, display, storage
+void begin();                 // pins, backlight, display, storage
 void setBacklight(int level); // clamped to BL_MIN..BL_MAX
 int backlight();
 }
@@ -18,10 +18,10 @@ bool held(Btn b);
 bool pressed(Btn b);          // went down during the last update
 bool released(Btn b);         // went up during the last update
 bool anyDpadPressed();
-int32_t encDelta();           // detents turned since the last update (+ = clockwise)
-bool encClick();              // switch released before LONG_PRESS_MS, without turning while held
-bool encLongPress();          // fires once when the switch has been held for LONG_PRESS_MS
-void clear();                 // drop pending turns and the current switch press (use when changing screens)
+bool actionClick();           // action button released before LONG_PRESS_MS, without being consumed
+bool actionLongPress();       // fires once when the action button has been held for LONG_PRESS_MS
+void consumeAction();         // suppress click/long-press for the current hold (e.g. brightness modifier)
+void clear();                 // drop pending edges and the current button press (use when changing screens)
 }
 
 namespace Storage {

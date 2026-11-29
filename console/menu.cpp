@@ -6,6 +6,8 @@ constexpr int16_t ITEM_X = 30;
 constexpr int16_t ITEM_Y0 = 62;
 constexpr int16_t ITEM_H = 36;
 constexpr int16_t ITEM_GAP = 8;
+constexpr uint32_t BL_REPEAT_DELAY_MS = 300;
+constexpr uint32_t BL_REPEAT_RATE_MS  = 100;
 
 const char *const kDifficultyNames[DIFFICULTY_COUNT] = {"EASY", "NORMAL", "HARD"};
 const uint16_t kDifficultyColors[DIFFICULTY_COUNT] = {C_GREEN, C_YELLOW, C_RED};
@@ -15,6 +17,8 @@ bool difficultyLoaded = false;
 int selected = 0;             // 0..kGameCount-1 = games, kGameCount = difficulty row
 int shownBacklight = -1;
 bool backlightChanged = false;
+int8_t blHoldDir = 0;         // +1 UP, -1 DOWN while holding Action
+uint32_t blNextRepeatMs = 0;
 
 int itemCount() { return kGameCount + 1; }
 
@@ -43,8 +47,8 @@ void drawItem(int i) {
 }
 
 void drawBacklight() {
-  char buf[24];
-  snprintf(buf, sizeof(buf), "LIGHT %3d%%", Hal::backlight() * 100 / BL_MAX);
+  char buf[28];
+  snprintf(buf, sizeof(buf), "LIGHT %3d%% (HOLD + U/D)", Hal::backlight() * 100 / BL_MAX);
   Ui::textCentered(gfx->height() - 22, 1, C_GREY, C_BLACK, buf);
   shownBacklight = Hal::backlight();
 }
@@ -85,38 +89,57 @@ const char *bestKey(const char *base) {
 
 void menuBegin() {
   difficulty();
+  backlightChanged = false;
+  blHoldDir = 0;
   gfx->fillScreen(C_BLACK);
   Ui::textCentered(18, 3, C_CYAN, C_BLACK, "TINY CONSOLE");
   gfx->drawFastHLine(40, 48, gfx->width() - 80, C_DKGREY);
   for (int i = 0; i < itemCount(); i++) drawItem(i);
-  Ui::textCentered(gfx->height() - 40, 1, C_GREY, C_BLACK, "TURN: SELECT   CLICK: PLAY");
+  Ui::textCentered(gfx->height() - 40, 1, C_GREY, C_BLACK, "D-PAD: MOVE   BTN: PLAY");
   drawBacklight();
 }
 
 int menuUpdate(uint32_t now) {
-  (void)now;
-  int32_t turn = Input::encDelta();
-
-  if (Input::held(BTN_ENC) && turn != 0) {
-    Hal::setBacklight(Hal::backlight() + turn * BL_STEP);
-    backlightChanged = true;
-  } else if (turn != 0) {
-    select(selected + turn);
-  }
-  if (Input::released(BTN_ENC) && backlightChanged) {
-    Storage::putU32("backlight", Hal::backlight());  // save once per adjustment, not per detent
-    backlightChanged = false;
+  if (Input::held(BTN_ACTION)) {
+    int8_t step = 0;
+    if (Input::pressed(BTN_UP)) {
+      step = +1;
+      blHoldDir = +1;
+      blNextRepeatMs = now + BL_REPEAT_DELAY_MS;
+    } else if (Input::pressed(BTN_DOWN)) {
+      step = -1;
+      blHoldDir = -1;
+      blNextRepeatMs = now + BL_REPEAT_DELAY_MS;
+    } else if (blHoldDir != 0) {
+      bool stillHeld = blHoldDir > 0 ? Input::held(BTN_UP) : Input::held(BTN_DOWN);
+      if (!stillHeld) {
+        blHoldDir = 0;
+      } else if ((int32_t)(now - blNextRepeatMs) >= 0) {
+        step = blHoldDir;
+        blNextRepeatMs = now + BL_REPEAT_RATE_MS;
+      }
+    }
+    if (step != 0) {
+      Hal::setBacklight(Hal::backlight() + step * BL_STEP);
+      backlightChanged = true;
+      Input::consumeAction();
+    }
+  } else {
+    blHoldDir = 0;
+    if (backlightChanged) {
+      Storage::putU32("backlight", Hal::backlight());  // save once on release
+      backlightChanged = false;
+    }
+    if (Input::pressed(BTN_UP)) select(selected - 1);
+    if (Input::pressed(BTN_DOWN)) select(selected + 1);
   }
   if (shownBacklight != Hal::backlight()) drawBacklight();
 
-  if (Input::pressed(BTN_UP)) select(selected - 1);
-  if (Input::pressed(BTN_DOWN)) select(selected + 1);
-
   if (selected == kGameCount) {
-    if (Input::encClick() || Input::pressed(BTN_RIGHT)) changeDifficulty(+1);
+    if (Input::actionClick() || Input::pressed(BTN_RIGHT)) changeDifficulty(+1);
     if (Input::pressed(BTN_LEFT)) changeDifficulty(-1);
     return -1;
   }
-  if (Input::encClick() || Input::pressed(BTN_RIGHT)) return selected;
+  if (Input::actionClick() || Input::pressed(BTN_RIGHT)) return selected;
   return -1;
 }
