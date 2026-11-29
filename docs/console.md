@@ -4,15 +4,17 @@
 
 | Where | Control | Action |
 |---|---|---|
-| Menu | D-pad UP / DOWN | Select a game |
-| Menu | Action button, or RIGHT | Play |
+| Menu | D-pad | Move between the 2×2 game icons and the difficulty bar |
+| Menu | Action button | Play selected game |
 | Menu | Hold Action button + UP / DOWN | Brightness (saved on release) |
-| Menu, LEVEL row | Action button, or LEFT / RIGHT | Change difficulty: EASY / NORMAL / HARD (saved) |
+| Menu, difficulty bar | Action button, or LEFT / RIGHT | Change difficulty: 1 dot EASY / 2 dots NORMAL / 3 dots HARD (saved) |
 | Snake | D-pad | Steer |
 | Breakout | D-pad LEFT / RIGHT | Move the paddle |
 | Breakout | Action button (ball on paddle) | Launch the ball |
 | Flappy | Action button, or UP | Flap |
 | Flappy | DOWN | Pause / resume |
+| 2048 | D-pad | Slide tiles |
+| 2048 | Action button | Undo last move (or keep playing after reaching the goal tile) |
 | Snake / Breakout | Action button | Pause / resume |
 | Any game | Hold Action button for 2 s | Back to the menu |
 | Game over | Action button | Play again |
@@ -30,8 +32,9 @@ High scores, brightness and difficulty are stored in flash (NVS), so they surviv
 | Breakout lives / brick rows | 5 / 3 | 3 / 5 | 3 / 5 |
 | Flappy pipe gap | 82 px | 64 px | 52 px |
 | Flappy pipe speed / spacing | 1.6 / 132 px | 2.1 / 114 px | 2.6 / 104 px |
+| 2048 goal tile / 4-tile chance | 512 / 5% | 2048 / 10% | 2048 / 30% |
 
-To fine-tune, edit the `kTuning` table at the top of `console/snake.cpp`, `console/breakout.cpp` or `console/flappy.cpp`.
+To fine-tune, edit the `kTuning` table at the top of `console/snake.cpp`, `console/breakout.cpp`, `console/flappy.cpp` or `console/game2048.cpp`.
 
 ## Adding a game
 

@@ -7,12 +7,14 @@
   Libs  : "GFX Library for Arduino" (Arduino_GFX) >= 1.5
 
   Controls
-    Menu     : D-pad UP/DOWN to select, Action button or RIGHT to play,
+    Menu     : D-pad moves between game icons, Action button launches,
                hold Action + UP/DOWN to change brightness
-    In game  : Action button = pause (Breakout: launch, Flappy: flap), hold Action = back to menu
+    In game  : Action button = pause (Breakout: launch, Flappy: flap, 2048: undo),
+               hold Action (2 s) = back to menu
     Snake    : D-pad steers
     Breakout : D-pad LEFT/RIGHT moves the paddle
     Flappy   : Action button or UP flaps, DOWN pauses
+    2048     : D-pad slides tiles, Action button undoes last move
 */
 
 #include "hal.h"
@@ -22,6 +24,7 @@ const Game kGames[] = {
   {"SNAKE", "best_snake", snakeBegin, snakeUpdate},
   {"BREAKOUT", "best_brk", breakoutBegin, breakoutUpdate},
   {"FLAPPY", "best_flappy", flappyBegin, flappyUpdate},
+  {"2048", "best_2048", game2048Begin, game2048Update},
 };
 const int kGameCount = sizeof(kGames) / sizeof(kGames[0]);
 
