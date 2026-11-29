@@ -18,6 +18,7 @@
     Frogger  : D-pad hops across roads and rivers
     Tetris   : LEFT/RIGHT move, DOWN soft drop, UP or Action rotates
     Pac-Man  : D-pad steers through the maze
+    Invaders : LEFT/RIGHT move, UP or Action shoots, DOWN pauses
 */
 
 #include "hal.h"
@@ -31,6 +32,7 @@ const Game kGames[] = {
   {"FROGGER", "best_frog", froggerBegin, froggerUpdate},
   {"TETRIS", "best_tetris", tetrisBegin, tetrisUpdate},
   {"PACMAN", "best_pac", pacmanBegin, pacmanUpdate},
+  {"INVADERS", "best_inv", invadersBegin, invadersUpdate},
 };
 const int kGameCount = sizeof(kGames) / sizeof(kGames[0]);
 
