@@ -7,7 +7,6 @@ constexpr int16_t CARD_H     = 82;
 constexpr int16_t GAP_X      = 8;
 constexpr int16_t GAP_Y      = 8;
 constexpr int16_t TOP_X0     = 18;   // 3 cards: 3*76 + 2*8 = 244 px (x = 18..262)
-constexpr int16_t BOT_X0     = 60;   // 2 cards centered: 2*76 + 8 = 160 px (x = 60..220)
 constexpr int16_t GRID_Y0    = 24;
 constexpr int16_t CARD_RAD   = 8;
 constexpr int16_t PILL_X     = TOP_X0;
@@ -23,22 +22,17 @@ const uint16_t kDifficultyColors[DIFFICULTY_COUNT] = {C_GREEN, C_YELLOW, C_RED};
 
 Difficulty currentDifficulty = NORMAL;
 bool difficultyLoaded = false;
-int selected = 0;         // 0..2 = top row, 3..4 = bottom row, 5 (kGameCount) = difficulty pill
-int lastTop = 0;          // 0..2 remembered when moving down
-int lastBot = 3;          // 3..4 remembered when moving to difficulty pill
+int selected = 0;         // 0..5 = 3x2 game cards, 6 (kGameCount) = difficulty pill
+int lastCol = 0;          // 0..2 remembered when moving to difficulty pill
 int shownBacklight = -1;
 bool backlightChanged = false;
 int8_t blHoldDir = 0;
 uint32_t blNextRepeatMs = 0;
 
 void cardPos(int i, int16_t &x, int16_t &y) {
-  if (i < 3) {
-    x = TOP_X0 + i * (CARD_W + GAP_X);
-    y = GRID_Y0;
-  } else {
-    x = BOT_X0 + (i - 3) * (CARD_W + GAP_X);
-    y = GRID_Y0 + CARD_H + GAP_Y;
-  }
+  const int col = i % 3, row = i / 3;
+  x = TOP_X0 + col * (CARD_W + GAP_X);
+  y = GRID_Y0 + row * (CARD_H + GAP_Y);
 }
 
 void drawSnakeIcon(int16_t cx, int16_t cy) {
@@ -151,6 +145,30 @@ void drawFroggerIcon(int16_t cx, int16_t cy) {
   gfx->fillRect(fx + 11, fy + 2, 2, 2, C_BLACK);
 }
 
+void drawTetrisIcon(int16_t cx, int16_t cy) {
+  // Colourful stacked tetrominoes + falling purple T-piece.
+  auto blk = [](int16_t x, int16_t y, uint16_t col) {
+    gfx->fillRect(x, y, 10, 10, C_BLACK);
+    gfx->fillRect(x + 1, y + 1, 8, 8, col);
+    gfx->drawFastHLine(x + 1, y + 1, 7, C_WHITE);
+  };
+  const int16_t x0 = cx - 25, y0 = cy - 22;
+  // Falling purple T-piece near top
+  blk(x0 + 20, y0,      0xF81F);
+  blk(x0 + 10, y0 + 10, 0xF81F);
+  blk(x0 + 20, y0 + 10, 0xF81F);
+  blk(x0 + 30, y0 + 10, 0xF81F);
+  // Bottom stack: cyan I, yellow O, orange L, green S
+  blk(x0,      y0 + 34, C_CYAN);
+  blk(x0 + 10, y0 + 34, C_CYAN);
+  blk(x0 + 20, y0 + 34, C_CYAN);
+  blk(x0 + 30, y0 + 34, C_CYAN);
+  blk(x0 + 40, y0 + 34, C_ORANGE);
+  blk(x0 + 40, y0 + 24, C_ORANGE);
+  blk(x0,      y0 + 24, C_YELLOW);
+  blk(x0 + 10, y0 + 24, C_YELLOW);
+}
+
 void drawTopBar() {
   gfx->fillRect(0, 0, gfx->width(), GRID_Y0 - 2, C_BLACK);
 
@@ -192,6 +210,7 @@ void drawGameCard(int i) {
     case 2: drawFlappyIcon(cx, cy); break;
     case 3: draw2048Icon(cx, cy); break;
     case 4: drawFroggerIcon(cx, cy); break;
+    case 5: drawTetrisIcon(cx, cy); break;
   }
 
   const char *name = kGames[i].name;
@@ -313,28 +332,25 @@ int menuUpdate(uint32_t now) {
   }
   if (shownBacklight != Hal::backlight()) drawTopBar();
 
-  if (selected < 3) {  // Top row (0, 1, 2)
-    if (Input::pressed(BTN_LEFT)) select((selected + 2) % 3);
-    else if (Input::pressed(BTN_RIGHT)) select((selected + 1) % 3);
+  if (selected < kGameCount) {  // 3x2 game grid
+    const int row = selected / 3;
+    const int col = selected % 3;
+    if (Input::pressed(BTN_LEFT)) select(row * 3 + (col + 2) % 3);
+    else if (Input::pressed(BTN_RIGHT)) select(row * 3 + (col + 1) % 3);
     else if (Input::pressed(BTN_DOWN)) {
-      lastTop = selected;
-      select(selected == 2 ? 4 : 3);
+      if (row == 0) {
+        select(selected + 3);
+      } else {
+        lastCol = col;
+        select(kGameCount);
+      }
     } else if (Input::pressed(BTN_UP)) {
-      lastTop = selected;
-      select(kGameCount);
-    }
-    if (Input::actionClick()) return selected;
-    return -1;
-  }
-
-  if (selected < kGameCount) {  // Bottom row (3, 4)
-    if (Input::pressed(BTN_LEFT) || Input::pressed(BTN_RIGHT)) select(selected == 3 ? 4 : 3);
-    else if (Input::pressed(BTN_UP)) {
-      lastBot = selected;
-      select(selected == 3 ? (lastTop == 1 ? 1 : 0) : (lastTop == 1 ? 1 : 2));
-    } else if (Input::pressed(BTN_DOWN)) {
-      lastBot = selected;
-      select(kGameCount);
+      if (row == 1) {
+        select(selected - 3);
+      } else {
+        lastCol = col;
+        select(kGameCount);
+      }
     }
     if (Input::actionClick()) return selected;
     return -1;
@@ -343,7 +359,7 @@ int menuUpdate(uint32_t now) {
   // On the difficulty pill
   if (Input::pressed(BTN_LEFT)) changeDifficulty(-1);
   if (Input::pressed(BTN_RIGHT) || Input::actionClick()) changeDifficulty(+1);
-  if (Input::pressed(BTN_UP)) select(lastBot);
-  if (Input::pressed(BTN_DOWN)) select(lastTop);
+  if (Input::pressed(BTN_UP)) select(3 + lastCol);
+  if (Input::pressed(BTN_DOWN)) select(lastCol);
   return -1;
 }

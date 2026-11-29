@@ -16,6 +16,9 @@
 | 2048 | D-pad | Slide tiles |
 | 2048 | Action button | Undo last move (or keep playing after reaching the goal tile) |
 | Frogger | D-pad | Hop across roads and rivers |
+| Tetris | D-pad LEFT / RIGHT | Move piece |
+| Tetris | D-pad DOWN | Soft drop |
+| Tetris | Action button, or UP | Rotate clockwise |
 | Snake / Breakout / Frogger | Action button | Pause / resume |
 | Any game | Hold Action button for 2 s | Back to the menu |
 | Game over | Action button | Play again |
@@ -35,8 +38,9 @@ High scores, brightness and difficulty are stored in flash (NVS), so they surviv
 | Flappy pipe speed / spacing | 1.6 / 132 px | 2.1 / 114 px | 2.6 / 104 px |
 | 2048 goal tile / 4-tile chance | 512 / 5% | 2048 / 10% | 2048 / 30% |
 | Frogger speed / log width | 0.65–1.15 / 70 px | 0.95–1.75 / 56 px | 1.35–2.40 / 46 px |
+| Tetris drop speed / ghost | 850→260 ms / on | 600→120 ms / on | 380→75 ms / off |
 
-To fine-tune, edit the `kTuning` table at the top of `console/snake.cpp`, `console/breakout.cpp`, `console/flappy.cpp`, `console/game2048.cpp` or `console/frogger.cpp`.
+To fine-tune, edit the `kTuning` table at the top of `console/snake.cpp`, `console/breakout.cpp`, `console/flappy.cpp`, `console/game2048.cpp`, `console/frogger.cpp` or `console/tetris.cpp`.
 
 ## Adding a game
 

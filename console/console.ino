@@ -16,6 +16,7 @@
     Flappy   : Action button or UP flaps, DOWN pauses
     2048     : D-pad slides tiles, Action button undoes last move
     Frogger  : D-pad hops across roads and rivers
+    Tetris   : LEFT/RIGHT move, DOWN soft drop, UP or Action rotates
 */
 
 #include "hal.h"
@@ -27,6 +28,7 @@ const Game kGames[] = {
   {"FLAPPY", "best_flappy", flappyBegin, flappyUpdate},
   {"2048", "best_2048", game2048Begin, game2048Update},
   {"FROGGER", "best_frog", froggerBegin, froggerUpdate},
+  {"TETRIS", "best_tetris", tetrisBegin, tetrisUpdate},
 };
 const int kGameCount = sizeof(kGames) / sizeof(kGames[0]);
 

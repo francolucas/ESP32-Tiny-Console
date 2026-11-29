@@ -25,6 +25,9 @@ bool game2048Update(uint32_t now);
 void froggerBegin();
 bool froggerUpdate(uint32_t now);
 
+void tetrisBegin();
+bool tetrisUpdate(uint32_t now);
+
 void menuBegin();
 int menuUpdate(uint32_t now);  // index into kGames to launch, or -1
 
