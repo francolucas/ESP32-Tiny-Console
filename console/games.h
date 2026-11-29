@@ -16,6 +16,9 @@ bool snakeUpdate(uint32_t now);
 void breakoutBegin();
 bool breakoutUpdate(uint32_t now);
 
+void flappyBegin();
+bool flappyUpdate(uint32_t now);
+
 void menuBegin();
 int menuUpdate(uint32_t now);  // index into kGames to launch, or -1
 

@@ -3,9 +3,9 @@
 
 namespace {
 constexpr int16_t ITEM_X = 30;
-constexpr int16_t ITEM_Y0 = 62;
-constexpr int16_t ITEM_H = 36;
-constexpr int16_t ITEM_GAP = 8;
+constexpr int16_t ITEM_Y0 = 50;
+constexpr int16_t ITEM_H = 31;
+constexpr int16_t ITEM_GAP = 6;
 constexpr uint32_t BL_REPEAT_DELAY_MS = 300;
 constexpr uint32_t BL_REPEAT_RATE_MS  = 100;
 
@@ -32,24 +32,24 @@ void drawItem(int i) {
   gfx->drawRect(ITEM_X, y, w, ITEM_H, sel ? C_YELLOW : C_DKGREY);
 
   if (i == kGameCount) {  // difficulty row
-    Ui::text(ITEM_X + 14, y + 11, 2, sel ? C_YELLOW : C_WHITE, bg, "LEVEL");
+    Ui::text(ITEM_X + 14, y + 8, 2, sel ? C_YELLOW : C_WHITE, bg, "LEVEL");
     const char *name = kDifficultyNames[currentDifficulty];
     char buf[16];
     snprintf(buf, sizeof(buf), sel ? "< %s >" : "%s", name);
-    Ui::text(ITEM_X + w - 12 - Ui::textWidth(buf, 2), y + 11, 2, kDifficultyColors[currentDifficulty], bg, buf);
+    Ui::text(ITEM_X + w - 12 - Ui::textWidth(buf, 2), y + 8, 2, kDifficultyColors[currentDifficulty], bg, buf);
     return;
   }
 
-  Ui::text(ITEM_X + 14, y + 11, 2, sel ? C_YELLOW : C_WHITE, bg, kGames[i].name);
+  Ui::text(ITEM_X + 14, y + 8, 2, sel ? C_YELLOW : C_WHITE, bg, kGames[i].name);
   char best[20];
   snprintf(best, sizeof(best), "BEST %lu", (unsigned long)Storage::getU32(bestKey(kGames[i].bestKey), 0));
-  Ui::text(ITEM_X + w - 12 - Ui::textWidth(best, 1), y + 15, 1, C_GREY, bg, best);
+  Ui::text(ITEM_X + w - 12 - Ui::textWidth(best, 1), y + 12, 1, C_GREY, bg, best);
 }
 
 void drawBacklight() {
   char buf[28];
   snprintf(buf, sizeof(buf), "LIGHT %3d%% (HOLD + U/D)", Hal::backlight() * 100 / BL_MAX);
-  Ui::textCentered(gfx->height() - 22, 1, C_GREY, C_BLACK, buf);
+  Ui::textCentered(gfx->height() - 18, 1, C_GREY, C_BLACK, buf);
   shownBacklight = Hal::backlight();
 }
 
@@ -92,10 +92,10 @@ void menuBegin() {
   backlightChanged = false;
   blHoldDir = 0;
   gfx->fillScreen(C_BLACK);
-  Ui::textCentered(18, 3, C_CYAN, C_BLACK, "TINY CONSOLE");
-  gfx->drawFastHLine(40, 48, gfx->width() - 80, C_DKGREY);
+  Ui::textCentered(12, 3, C_CYAN, C_BLACK, "TINY CONSOLE");
+  gfx->drawFastHLine(40, 42, gfx->width() - 80, C_DKGREY);
   for (int i = 0; i < itemCount(); i++) drawItem(i);
-  Ui::textCentered(gfx->height() - 40, 1, C_GREY, C_BLACK, "D-PAD: MOVE   BTN: PLAY");
+  Ui::textCentered(gfx->height() - 34, 1, C_GREY, C_BLACK, "D-PAD: MOVE   BTN: PLAY");
   drawBacklight();
 }
 

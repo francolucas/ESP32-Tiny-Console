@@ -9,9 +9,10 @@
   Controls
     Menu     : D-pad UP/DOWN to select, Action button or RIGHT to play,
                hold Action + UP/DOWN to change brightness
-    In game  : Action button = pause (Breakout: launch ball), hold Action = back to menu
+    In game  : Action button = pause (Breakout: launch, Flappy: flap), hold Action = back to menu
     Snake    : D-pad steers
     Breakout : D-pad LEFT/RIGHT moves the paddle
+    Flappy   : Action button or UP flaps, DOWN pauses
 */
 
 #include "hal.h"
@@ -20,6 +21,7 @@
 const Game kGames[] = {
   {"SNAKE", "best_snake", snakeBegin, snakeUpdate},
   {"BREAKOUT", "best_brk", breakoutBegin, breakoutUpdate},
+  {"FLAPPY", "best_flappy", flappyBegin, flappyUpdate},
 };
 const int kGameCount = sizeof(kGames) / sizeof(kGames[0]);
 

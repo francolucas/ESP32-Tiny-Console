@@ -1,6 +1,6 @@
 # ESP32 Tiny Console
 
-A pocket game console (menu, Snake, Breakout) on an **ESP32-C3 Super Mini** with a 1.69" ST7789 TFT, a D-pad and an action button.
+A pocket game console (menu, Snake, Breakout, Flappy) on an **ESP32-C3 Super Mini** with a 1.69" ST7789 TFT, a D-pad and an action button.
 
 ## Getting started
 
