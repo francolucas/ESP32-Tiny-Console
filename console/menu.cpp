@@ -2,16 +2,17 @@
 #include "games.h"
 
 namespace {
-constexpr int16_t GRID_X0    = 18;
-constexpr int16_t GRID_Y0    = 24;
-constexpr int16_t CARD_W     = 116;
+constexpr int16_t CARD_W     = 76;
 constexpr int16_t CARD_H     = 82;
-constexpr int16_t GAP_X      = 12;
+constexpr int16_t GAP_X      = 8;
 constexpr int16_t GAP_Y      = 8;
+constexpr int16_t TOP_X0     = 18;   // 3 cards: 3*76 + 2*8 = 244 px (x = 18..262)
+constexpr int16_t BOT_X0     = 60;   // 2 cards centered: 2*76 + 8 = 160 px (x = 60..220)
+constexpr int16_t GRID_Y0    = 24;
 constexpr int16_t CARD_RAD   = 8;
-constexpr int16_t PILL_X     = GRID_X0;
+constexpr int16_t PILL_X     = TOP_X0;
 constexpr int16_t PILL_Y     = 204;
-constexpr int16_t PILL_W     = 2 * CARD_W + GAP_X;  // 244 px
+constexpr int16_t PILL_W     = 3 * CARD_W + 2 * GAP_X;  // 244 px
 constexpr int16_t PILL_H     = 26;
 
 constexpr uint32_t BL_REPEAT_DELAY_MS = 300;
@@ -22,86 +23,86 @@ const uint16_t kDifficultyColors[DIFFICULTY_COUNT] = {C_GREEN, C_YELLOW, C_RED};
 
 Difficulty currentDifficulty = NORMAL;
 bool difficultyLoaded = false;
-int selected = 0;         // 0..kGameCount-1 = 2x2 game cards, kGameCount = difficulty pill
-int lastCol = 0;          // remembers left/right column when moving down to the difficulty pill
+int selected = 0;         // 0..2 = top row, 3..4 = bottom row, 5 (kGameCount) = difficulty pill
+int lastTop = 0;          // 0..2 remembered when moving down
+int lastBot = 3;          // 3..4 remembered when moving to difficulty pill
 int shownBacklight = -1;
 bool backlightChanged = false;
 int8_t blHoldDir = 0;
 uint32_t blNextRepeatMs = 0;
 
+void cardPos(int i, int16_t &x, int16_t &y) {
+  if (i < 3) {
+    x = TOP_X0 + i * (CARD_W + GAP_X);
+    y = GRID_Y0;
+  } else {
+    x = BOT_X0 + (i - 3) * (CARD_W + GAP_X);
+    y = GRID_Y0 + CARD_H + GAP_Y;
+  }
+}
+
 void drawSnakeIcon(int16_t cx, int16_t cy) {
   // Winding green snake heading toward a bright red apple.
-  const int16_t s = 9;
+  const int16_t s = 8;
   const int16_t segs[][2] = {
-    {-34, 12}, {-25, 12}, {-16, 12}, {-16, 3}, {-16, -6}, {-7, -6},
+    {-26, 10}, {-18, 10}, {-10, 10}, {-10, 2}, {-10, -6}, {-2, -6},
   };
   for (const auto &p : segs) {
     gfx->fillRoundRect(cx + p[0], cy + p[1], s, s, 2, C_DKGREEN);
   }
-  // Head
-  const int16_t hx = cx + 2, hy = cy - 7;
-  gfx->fillRoundRect(hx, hy, 11, 11, 3, C_GREEN);
-  // Eyes
-  gfx->fillRect(hx + 6, hy + 2, 2, 2, C_WHITE);
-  gfx->fillRect(hx + 6, hy + 7, 2, 2, C_WHITE);
-  // Tongue
-  gfx->drawFastHLine(hx + 11, hy + 5, 4, C_RED);
-  gfx->drawPixel(hx + 15, hy + 4, C_RED);
-  gfx->drawPixel(hx + 15, hy + 6, C_RED);
+  const int16_t hx = cx + 4, hy = cy - 7;
+  gfx->fillRoundRect(hx, hy, 10, 10, 3, C_GREEN);
+  gfx->fillRect(hx + 5, hy + 2, 2, 2, C_WHITE);
+  gfx->fillRect(hx + 5, hy + 6, 2, 2, C_WHITE);
+  gfx->drawFastHLine(hx + 10, hy + 4, 3, C_RED);
   // Apple
-  const int16_t ax = cx + 30, ay = cy - 2;
-  gfx->fillCircle(ax, ay, 7, C_RED);
-  gfx->fillRect(ax - 1, ay - 10, 2, 3, C_GREEN);
-  gfx->fillRect(ax + 1, ay - 10, 3, 2, C_GREEN);
-  gfx->fillRect(ax - 3, ay - 3, 2, 2, C_WHITE);
+  const int16_t ax = cx + 22, ay = cy - 2;
+  gfx->fillCircle(ax, ay, 5, C_RED);
+  gfx->fillRect(ax - 1, ay - 8, 2, 3, C_GREEN);
+  gfx->fillRect(ax + 1, ay - 8, 2, 2, C_GREEN);
+  gfx->drawPixel(ax - 2, ay - 2, C_WHITE);
 }
 
 void drawBreakoutIcon(int16_t cx, int16_t cy) {
   // Rainbow brick rows, bouncing ball and cyan paddle.
   const uint16_t rowCols[3] = {C_RED, C_ORANGE, C_YELLOW};
-  const int16_t bw = 14, bh = 6, g = 2;
-  const int16_t x0 = cx - (5 * bw + 4 * g) / 2;
-  const int16_t y0 = cy - 22;
+  const int16_t bw = 12, bh = 5, g = 2;
+  const int16_t x0 = cx - (4 * bw + 3 * g) / 2;
+  const int16_t y0 = cy - 20;
   for (int r = 0; r < 3; r++) {
-    for (int c = 0; c < 5; c++) {
-      if (r == 2 && c == 3) continue;  // one broken brick for action feel
+    for (int c = 0; c < 4; c++) {
+      if (r == 2 && c == 2) continue;  // broken brick
       gfx->fillRect(x0 + c * (bw + g), y0 + r * (bh + g), bw, bh, rowCols[r]);
     }
   }
-  // Ball + subtle motion trail
-  gfx->fillRect(cx + 8, cy + 4, 5, 5, C_WHITE);
-  gfx->fillRect(cx + 3, cy + 10, 3, 3, C_GREY);
-  gfx->fillRect(cx - 1, cy + 14, 2, 2, C_DKGREY);
-  // Paddle
-  gfx->fillRoundRect(cx - 18, cy + 19, 36, 6, 2, C_CYAN);
+  gfx->fillRect(cx + 6, cy + 4, 5, 5, C_WHITE);
+  gfx->fillRect(cx + 1, cy + 10, 3, 3, C_GREY);
+  gfx->fillRoundRect(cx - 15, cy + 17, 30, 5, 2, C_CYAN);
 }
 
 void drawFlappyIcon(int16_t cx, int16_t cy) {
   // Green pipes on the right
-  const int16_t px = cx + 16;
-  gfx->fillRect(px + 2, cy - 24, 14, 11, C_DKGREEN);
-  gfx->fillRect(px,     cy - 13, 18, 6,  C_GREEN);
-  gfx->fillRect(px,     cy + 10, 18, 6,  C_GREEN);
-  gfx->fillRect(px + 2, cy + 16, 14, 10, C_DKGREEN);
+  const int16_t px = cx + 10;
+  gfx->fillRect(px + 2, cy - 22, 11, 10, C_DKGREEN);
+  gfx->fillRect(px,     cy - 12, 15, 5,  C_GREEN);
+  gfx->fillRect(px,     cy + 9,  15, 5,  C_GREEN);
+  gfx->fillRect(px + 2, cy + 14, 11, 10, C_DKGREEN);
 
   // Cute yellow pixel bird on the left
-  const int16_t bx = cx - 28, by = cy - 8;
-  gfx->fillRoundRect(bx, by, 20, 16, 4, C_YELLOW);
-  // Beak
-  gfx->fillRect(bx + 19, by + 6, 6, 5, C_ORANGE);
-  // Eye
-  gfx->fillRect(bx + 12, by + 3, 5, 5, C_WHITE);
-  gfx->fillRect(bx + 15, by + 5, 2, 2, C_BLACK);
-  // Wing
-  gfx->fillRoundRect(bx + 3, by + 8, 8, 5, 2, C_ORANGE);
+  const int16_t bx = cx - 24, by = cy - 7;
+  gfx->fillRoundRect(bx, by, 17, 14, 4, C_YELLOW);
+  gfx->fillRect(bx + 16, by + 5, 5, 4, C_ORANGE);
+  gfx->fillRect(bx + 10, by + 2, 4, 4, C_WHITE);
+  gfx->fillRect(bx + 12, by + 4, 2, 2, C_BLACK);
+  gfx->fillRoundRect(bx + 2, by + 7, 7, 4, 2, C_ORANGE);
 }
 
 void draw2048Icon(int16_t cx, int16_t cy) {
   // Mini 2x2 colourful numbered tile board.
-  const int16_t t = 23, g = 3;
-  const int16_t f = 2 * t + 3 * g;  // 55 px
+  const int16_t t = 20, g = 3;
+  const int16_t f = 2 * t + 3 * g;  // 49 px
   const int16_t x0 = cx - f / 2, y0 = cy - f / 2 + 1;
-  gfx->fillRoundRect(x0, y0, f, f, 5, 0x4208);
+  gfx->fillRoundRect(x0, y0, f, f, 4, 0x4208);
 
   struct MiniTile { uint16_t bg; uint16_t fg; const char *txt; uint8_t sz; };
   const MiniTile tiles[4] = {
@@ -122,6 +123,34 @@ void draw2048Icon(int16_t cx, int16_t cy) {
   }
 }
 
+void drawFroggerIcon(int16_t cx, int16_t cy) {
+  // Mini Crossy Road scene: river + log at top, road + red car in middle, frog on grass below.
+  const int16_t x0 = cx - 28, w = 56;
+  // River + log
+  gfx->fillRect(x0, cy - 22, w, 12, 0x0017);
+  gfx->fillRoundRect(x0 + 6, cy - 20, 26, 8, 2, 0x8200);
+  gfx->fillRect(x0 + 9, cy - 18, 20, 2, 0xA320);
+  // Road + red car
+  gfx->fillRect(x0, cy - 10, w, 15, 0x2104);
+  for (int16_t dx = 4; dx < w - 4; dx += 12) gfx->drawFastHLine(x0 + dx, cy - 10, 6, C_GREY);
+  gfx->fillRoundRect(x0 + 30, cy - 8, 20, 11, 2, C_RED);
+  gfx->fillRect(x0 + 33, cy - 6, 4, 7, C_NAVY);
+  gfx->fillRect(x0 + 30, cy - 6, 2, 2, C_WHITE);
+  gfx->fillRect(x0 + 30, cy - 1, 2, 2, C_WHITE);
+  // Grass + cute frog ready to hop
+  gfx->fillRect(x0, cy + 5, w, 18, 0x0320);
+  const int16_t fx = cx - 9, fy = cy + 6;
+  gfx->fillRect(fx,      fy + 3, 3, 4, C_DKGREEN);
+  gfx->fillRect(fx + 15, fy + 3, 3, 4, C_DKGREEN);
+  gfx->fillRect(fx,      fy + 9, 3, 5, C_DKGREEN);
+  gfx->fillRect(fx + 15, fy + 9, 3, 5, C_DKGREEN);
+  gfx->fillRoundRect(fx + 2, fy + 2, 14, 13, 3, C_GREEN);
+  gfx->fillRect(fx + 4,  fy + 1, 4, 4, C_WHITE);
+  gfx->fillRect(fx + 10, fy + 1, 4, 4, C_WHITE);
+  gfx->fillRect(fx + 5,  fy + 2, 2, 2, C_BLACK);
+  gfx->fillRect(fx + 11, fy + 2, 2, 2, C_BLACK);
+}
+
 void drawTopBar() {
   gfx->fillRect(0, 0, gfx->width(), GRID_Y0 - 2, C_BLACK);
 
@@ -132,18 +161,17 @@ void drawTopBar() {
   } else {
     snprintf(left, sizeof(left), "DIFFICULTY");
   }
-  Ui::text(GRID_X0, 8, 1, C_GREY, C_BLACK, left);
+  Ui::text(PILL_X, 8, 1, C_GREY, C_BLACK, left);
 
   char right[20];
   snprintf(right, sizeof(right), "LIGHT %3d%%", Hal::backlight() * 100 / BL_MAX);
-  Ui::text(GRID_X0 + PILL_W - Ui::textWidth(right, 1), 8, 1, C_GREY, C_BLACK, right);
+  Ui::text(PILL_X + PILL_W - Ui::textWidth(right, 1), 8, 1, C_GREY, C_BLACK, right);
   shownBacklight = Hal::backlight();
 }
 
 void drawGameCard(int i) {
-  const int col = i % 2, row = i / 2;
-  const int16_t x = GRID_X0 + col * (CARD_W + GAP_X);
-  const int16_t y = GRID_Y0 + row * (CARD_H + GAP_Y);
+  int16_t x, y;
+  cardPos(i, x, y);
   const bool sel = (i == selected);
   const uint16_t bg = sel ? C_NAVY : C_BLACK;
 
@@ -163,6 +191,7 @@ void drawGameCard(int i) {
     case 1: drawBreakoutIcon(cx, cy); break;
     case 2: drawFlappyIcon(cx, cy); break;
     case 3: draw2048Icon(cx, cy); break;
+    case 4: drawFroggerIcon(cx, cy); break;
   }
 
   const char *name = kGames[i].name;
@@ -284,25 +313,28 @@ int menuUpdate(uint32_t now) {
   }
   if (shownBacklight != Hal::backlight()) drawTopBar();
 
-  if (selected < kGameCount) {
-    const int row = selected / 2;
-    const int col = selected % 2;
-    if (Input::pressed(BTN_LEFT) || Input::pressed(BTN_RIGHT)) {
-      select(row * 2 + (1 - col));
-    } else if (Input::pressed(BTN_DOWN)) {
-      if (row == 0) {
-        select(selected + 2);
-      } else {
-        lastCol = col;
-        select(kGameCount);
-      }
+  if (selected < 3) {  // Top row (0, 1, 2)
+    if (Input::pressed(BTN_LEFT)) select((selected + 2) % 3);
+    else if (Input::pressed(BTN_RIGHT)) select((selected + 1) % 3);
+    else if (Input::pressed(BTN_DOWN)) {
+      lastTop = selected;
+      select(selected == 2 ? 4 : 3);
     } else if (Input::pressed(BTN_UP)) {
-      if (row == 1) {
-        select(selected - 2);
-      } else {
-        lastCol = col;
-        select(kGameCount);
-      }
+      lastTop = selected;
+      select(kGameCount);
+    }
+    if (Input::actionClick()) return selected;
+    return -1;
+  }
+
+  if (selected < kGameCount) {  // Bottom row (3, 4)
+    if (Input::pressed(BTN_LEFT) || Input::pressed(BTN_RIGHT)) select(selected == 3 ? 4 : 3);
+    else if (Input::pressed(BTN_UP)) {
+      lastBot = selected;
+      select(selected == 3 ? (lastTop == 1 ? 1 : 0) : (lastTop == 1 ? 1 : 2));
+    } else if (Input::pressed(BTN_DOWN)) {
+      lastBot = selected;
+      select(kGameCount);
     }
     if (Input::actionClick()) return selected;
     return -1;
@@ -311,7 +343,7 @@ int menuUpdate(uint32_t now) {
   // On the difficulty pill
   if (Input::pressed(BTN_LEFT)) changeDifficulty(-1);
   if (Input::pressed(BTN_RIGHT) || Input::actionClick()) changeDifficulty(+1);
-  if (Input::pressed(BTN_UP)) select(2 + lastCol);
-  if (Input::pressed(BTN_DOWN)) select(lastCol);
+  if (Input::pressed(BTN_UP)) select(lastBot);
+  if (Input::pressed(BTN_DOWN)) select(lastTop);
   return -1;
 }

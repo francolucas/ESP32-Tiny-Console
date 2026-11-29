@@ -4,7 +4,7 @@
 
 | Where | Control | Action |
 |---|---|---|
-| Menu | D-pad | Move between the 2×2 game icons and the difficulty bar |
+| Menu | D-pad | Move between the game icons and the difficulty bar |
 | Menu | Action button | Play selected game |
 | Menu | Hold Action button + UP / DOWN | Brightness (saved on release) |
 | Menu, difficulty bar | Action button, or LEFT / RIGHT | Change difficulty: 1 dot EASY / 2 dots NORMAL / 3 dots HARD (saved) |
@@ -15,7 +15,8 @@
 | Flappy | DOWN | Pause / resume |
 | 2048 | D-pad | Slide tiles |
 | 2048 | Action button | Undo last move (or keep playing after reaching the goal tile) |
-| Snake / Breakout | Action button | Pause / resume |
+| Frogger | D-pad | Hop across roads and rivers |
+| Snake / Breakout / Frogger | Action button | Pause / resume |
 | Any game | Hold Action button for 2 s | Back to the menu |
 | Game over | Action button | Play again |
 
@@ -33,8 +34,9 @@ High scores, brightness and difficulty are stored in flash (NVS), so they surviv
 | Flappy pipe gap | 82 px | 64 px | 52 px |
 | Flappy pipe speed / spacing | 1.6 / 132 px | 2.1 / 114 px | 2.6 / 104 px |
 | 2048 goal tile / 4-tile chance | 512 / 5% | 2048 / 10% | 2048 / 30% |
+| Frogger speed / log width | 0.65–1.15 / 70 px | 0.95–1.75 / 56 px | 1.35–2.40 / 46 px |
 
-To fine-tune, edit the `kTuning` table at the top of `console/snake.cpp`, `console/breakout.cpp`, `console/flappy.cpp` or `console/game2048.cpp`.
+To fine-tune, edit the `kTuning` table at the top of `console/snake.cpp`, `console/breakout.cpp`, `console/flappy.cpp`, `console/game2048.cpp` or `console/frogger.cpp`.
 
 ## Adding a game
 

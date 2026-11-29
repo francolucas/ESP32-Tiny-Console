@@ -15,6 +15,7 @@
     Breakout : D-pad LEFT/RIGHT moves the paddle
     Flappy   : Action button or UP flaps, DOWN pauses
     2048     : D-pad slides tiles, Action button undoes last move
+    Frogger  : D-pad hops across roads and rivers
 */
 
 #include "hal.h"
@@ -25,6 +26,7 @@ const Game kGames[] = {
   {"BREAKOUT", "best_brk", breakoutBegin, breakoutUpdate},
   {"FLAPPY", "best_flappy", flappyBegin, flappyUpdate},
   {"2048", "best_2048", game2048Begin, game2048Update},
+  {"FROGGER", "best_frog", froggerBegin, froggerUpdate},
 };
 const int kGameCount = sizeof(kGames) / sizeof(kGames[0]);
 
