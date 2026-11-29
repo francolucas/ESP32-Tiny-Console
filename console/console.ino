@@ -17,6 +17,7 @@
     2048     : D-pad slides tiles, Action button undoes last move
     Frogger  : D-pad hops across roads and rivers
     Tetris   : LEFT/RIGHT move, DOWN soft drop, UP or Action rotates
+    Pac-Man  : D-pad steers through the maze
 */
 
 #include "hal.h"
@@ -29,6 +30,7 @@ const Game kGames[] = {
   {"2048", "best_2048", game2048Begin, game2048Update},
   {"FROGGER", "best_frog", froggerBegin, froggerUpdate},
   {"TETRIS", "best_tetris", tetrisBegin, tetrisUpdate},
+  {"PACMAN", "best_pac", pacmanBegin, pacmanUpdate},
 };
 const int kGameCount = sizeof(kGames) / sizeof(kGames[0]);
 

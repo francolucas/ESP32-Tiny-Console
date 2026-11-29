@@ -19,7 +19,8 @@
 | Tetris | D-pad LEFT / RIGHT | Move piece |
 | Tetris | D-pad DOWN | Soft drop |
 | Tetris | Action button, or UP | Rotate clockwise |
-| Snake / Breakout / Frogger | Action button | Pause / resume |
+| Pac-Man | D-pad | Steer through the maze |
+| Snake / Breakout / Frogger / Pac-Man | Action button | Pause / resume |
 | Any game | Hold Action button for 2 s | Back to the menu |
 | Game over | Action button | Play again |
 
@@ -39,8 +40,9 @@ High scores, brightness and difficulty are stored in flash (NVS), so they surviv
 | 2048 goal tile / 4-tile chance | 512 / 5% | 2048 / 10% | 2048 / 30% |
 | Frogger speed / log width | 0.65–1.15 / 70 px | 0.95–1.75 / 56 px | 1.35–2.40 / 46 px |
 | Tetris drop speed / ghost | 850→260 ms / on | 600→120 ms / on | 380→75 ms / off |
+| Pac-Man ghosts / lives / fright | 3 / 5 / 9 s | 4 / 3 / 6.5 s | 4 / 3 / 4 s |
 
-To fine-tune, edit the `kTuning` table at the top of `console/snake.cpp`, `console/breakout.cpp`, `console/flappy.cpp`, `console/game2048.cpp`, `console/frogger.cpp` or `console/tetris.cpp`.
+To fine-tune, edit the `kTuning` table at the top of `console/snake.cpp`, `console/breakout.cpp`, `console/flappy.cpp`, `console/game2048.cpp`, `console/frogger.cpp`, `console/tetris.cpp` or `console/pacman.cpp`.
 
 ## Adding a game
 
