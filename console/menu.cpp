@@ -2,6 +2,9 @@
 #include "games.h"
 
 namespace {
+constexpr int     COLS       = 4;
+constexpr int     ROWS       = 2;
+constexpr int     PER_PAGE   = COLS * ROWS;  // 8 game icons per page
 constexpr int16_t CARD_W     = 58;
 constexpr int16_t CARD_H     = 82;
 constexpr int16_t GAP_X      = 6;
@@ -11,7 +14,7 @@ constexpr int16_t GRID_Y0    = 24;
 constexpr int16_t CARD_RAD   = 7;
 constexpr int16_t PILL_X     = TOP_X0;
 constexpr int16_t PILL_Y     = 204;
-constexpr int16_t PILL_W     = 4 * CARD_W + 3 * GAP_X;  // 250 px
+constexpr int16_t PILL_W     = COLS * CARD_W + (COLS - 1) * GAP_X;  // 250 px
 constexpr int16_t PILL_H     = 26;
 
 constexpr uint32_t BL_REPEAT_DELAY_MS = 300;
@@ -22,21 +25,26 @@ const uint16_t kDifficultyColors[DIFFICULTY_COUNT] = {C_GREEN, C_YELLOW, C_RED};
 
 Difficulty currentDifficulty = NORMAL;
 bool difficultyLoaded = false;
-int selected = 0;         // 0..7 = 4x2 game cards, 8 (kGameCount) = difficulty pill
-int lastCol = 0;          // 0..3 remembered when moving to difficulty pill
+int selected = 0;         // 0..kGameCount-1 = game cards, kGameCount = difficulty pill
+int curPage = 0;          // 0-based page currently displayed
+int lastGameSel = 0;      // remembered when moving down to difficulty pill
 int shownBacklight = -1;
 bool backlightChanged = false;
 int8_t blHoldDir = 0;
 uint32_t blNextRepeatMs = 0;
 
-void cardPos(int i, int16_t &x, int16_t &y) {
-  const int col = i % 4, row = i / 4;
+int pageCount() { return (kGameCount + PER_PAGE - 1) / PER_PAGE; }
+int pageStart(int p) { return p * PER_PAGE; }
+int pageEnd(int p) { return min(kGameCount, (p + 1) * PER_PAGE); }
+
+void cardPos(int localIdx, int16_t &x, int16_t &y) {
+  const int col = localIdx % COLS;
+  const int row = localIdx / COLS;
   x = TOP_X0 + col * (CARD_W + GAP_X);
   y = GRID_Y0 + row * (CARD_H + GAP_Y);
 }
 
 void drawSnakeIcon(int16_t cx, int16_t cy) {
-  // Winding green snake heading toward a bright red apple.
   const int16_t s = 7;
   const int16_t segs[][2] = {
     {-21, 9}, {-14, 9}, {-7, 9}, {-7, 2}, {-7, -5}, {0, -5},
@@ -49,7 +57,6 @@ void drawSnakeIcon(int16_t cx, int16_t cy) {
   gfx->fillRect(hx + 5, hy + 2, 2, 2, C_WHITE);
   gfx->fillRect(hx + 5, hy + 5, 2, 2, C_WHITE);
   gfx->drawFastHLine(hx + 9, hy + 4, 2, C_RED);
-  // Apple
   const int16_t ax = cx + 17, ay = cy - 1;
   gfx->fillCircle(ax, ay, 5, C_RED);
   gfx->fillRect(ax - 1, ay - 7, 2, 2, C_GREEN);
@@ -57,7 +64,6 @@ void drawSnakeIcon(int16_t cx, int16_t cy) {
 }
 
 void drawBreakoutIcon(int16_t cx, int16_t cy) {
-  // Rainbow brick rows, bouncing ball and cyan paddle.
   const uint16_t rowCols[3] = {C_RED, C_ORANGE, C_YELLOW};
   const int16_t bw = 10, bh = 5, g = 2;
   const int16_t x0 = cx - (4 * bw + 3 * g) / 2;
@@ -74,14 +80,12 @@ void drawBreakoutIcon(int16_t cx, int16_t cy) {
 }
 
 void drawFlappyIcon(int16_t cx, int16_t cy) {
-  // Green pipes on the right
   const int16_t px = cx + 8;
   gfx->fillRect(px + 2, cy - 21, 9, 10, C_DKGREEN);
   gfx->fillRect(px,     cy - 11, 13, 5, C_GREEN);
   gfx->fillRect(px,     cy + 8,  13, 5, C_GREEN);
   gfx->fillRect(px + 2, cy + 13, 9, 10, C_DKGREEN);
 
-  // Cute yellow pixel bird on the left
   const int16_t bx = cx - 21, by = cy - 6;
   gfx->fillRoundRect(bx, by, 15, 13, 3, C_YELLOW);
   gfx->fillRect(bx + 14, by + 4, 5, 4, C_ORANGE);
@@ -91,9 +95,8 @@ void drawFlappyIcon(int16_t cx, int16_t cy) {
 }
 
 void draw2048Icon(int16_t cx, int16_t cy) {
-  // Mini 2x2 colourful numbered tile board.
   const int16_t t = 18, g = 3;
-  const int16_t f = 2 * t + 3 * g;  // 45 px
+  const int16_t f = 2 * t + 3 * g;
   const int16_t x0 = cx - f / 2, y0 = cy - f / 2 + 1;
   gfx->fillRoundRect(x0, y0, f, f, 4, 0x4208);
 
@@ -117,7 +120,6 @@ void draw2048Icon(int16_t cx, int16_t cy) {
 }
 
 void drawFroggerIcon(int16_t cx, int16_t cy) {
-  // Mini Crossy Road scene: river + log, road + red car, frog on grass.
   const int16_t x0 = cx - 22, w = 44;
   gfx->fillRect(x0, cy - 21, w, 11, 0x0017);
   gfx->fillRoundRect(x0 + 4, cy - 19, 22, 7, 2, 0x8200);
@@ -144,7 +146,6 @@ void drawFroggerIcon(int16_t cx, int16_t cy) {
 }
 
 void drawTetrisIcon(int16_t cx, int16_t cy) {
-  // Colourful stacked tetrominoes + falling purple T-piece.
   auto blk = [](int16_t x, int16_t y, uint16_t col) {
     gfx->fillRect(x, y, 9, 9, C_BLACK);
     gfx->fillRect(x + 1, y + 1, 7, 7, col);
@@ -167,22 +168,17 @@ void drawTetrisIcon(int16_t cx, int16_t cy) {
 }
 
 void drawPacmanIcon(int16_t cx, int16_t cy, uint16_t bg) {
-  // Blue maze rails top & bottom
   gfx->drawFastHLine(cx - 22, cy - 18, 44, 0x02BF);
   gfx->drawFastHLine(cx - 22, cy - 17, 44, 0x02BF);
   gfx->drawFastHLine(cx - 22, cy + 18, 44, 0x02BF);
   gfx->drawFastHLine(cx - 22, cy + 19, 44, 0x02BF);
 
-  // Classic yellow Pac-Man chomping pellets toward a red ghost
   const int16_t px = cx - 10, py = cy;
   gfx->fillCircle(px, py, 11, C_YELLOW);
   gfx->fillTriangle(px, py, px + 12, py - 8, px + 12, py + 8, bg);
   gfx->fillRect(px - 1, py - 7, 2, 2, C_BLACK);
-
-  // Pellets
   gfx->fillCircle(cx + 4, py, 2, 0xFFE8);
 
-  // Red ghost on the right
   const int16_t gx = cx + 16, gy = cy;
   gfx->fillCircle(gx, gy - 2, 6, C_RED);
   gfx->fillRect(gx - 6, gy - 2, 13, 9, C_RED);
@@ -195,7 +191,6 @@ void drawPacmanIcon(int16_t cx, int16_t cy, uint16_t bg) {
 }
 
 void drawInvadersIcon(int16_t cx, int16_t cy) {
-  // Classic pixel crab alien (7x5 at 3x scale = 21x15 px) + yellow laser + green cannon.
   static const uint8_t kCrab[5] = {0x24, 0x7E, 0x5A, 0x7E, 0x42};
   const int16_t ax = cx - 10, ay = cy - 20;
   for (int r = 0; r < 5; r++) {
@@ -203,12 +198,32 @@ void drawInvadersIcon(int16_t cx, int16_t cy) {
       if (kCrab[r] & (0x40u >> c)) gfx->fillRect(ax + c * 3, ay + r * 3, 3, 3, 0xF81F);
     }
   }
-  // Laser bolt
   gfx->fillRect(cx - 1, cy - 1, 2, 10, C_YELLOW);
-  // Green player cannon
   gfx->fillRect(cx - 11, cy + 16, 22, 5, C_GREEN);
   gfx->fillRect(cx - 7,  cy + 14, 14, 3, C_GREEN);
   gfx->fillRect(cx - 1,  cy + 11, 2,  4, C_CYAN);
+}
+
+void drawRacerIcon(int16_t cx, int16_t cy) {
+  // Mini Pole Position scene: sky, green grass, perspective road, red F1 car.
+  const int16_t x0 = cx - 22, w = 44;
+  gfx->fillRect(x0, cy - 21, w, 14, 0x34DF);
+  gfx->fillCircle(cx + 13, cy - 15, 4, C_YELLOW);
+  gfx->fillRect(x0, cy - 7, w, 29, 0x0520);
+  // Perspective asphalt + curbs
+  gfx->fillTriangle(cx - 6, cy - 7, cx + 6, cy - 7, cx - 21, cy + 22, 0x3186);
+  gfx->fillTriangle(cx + 6, cy - 7, cx - 21, cy + 22, cx + 21, cy + 22, 0x3186);
+  gfx->drawLine(cx - 6, cy - 7, cx - 21, cy + 22, C_RED);
+  gfx->drawLine(cx + 6, cy - 7, cx + 21, cy + 22, C_WHITE);
+  gfx->drawFastVLine(cx, cy - 4, 4, C_WHITE);
+  gfx->drawFastVLine(cx, cy + 3, 5, C_WHITE);
+  // Red F1 car at bottom
+  gfx->fillRect(cx - 13, cy + 11, 5, 9, C_BLACK);
+  gfx->fillRect(cx + 8,  cy + 11, 5, 9, C_BLACK);
+  gfx->fillRect(cx - 8,  cy + 9,  16, 10, C_RED);
+  gfx->fillRect(cx - 2,  cy + 9,  4,  10, C_WHITE);
+  gfx->fillRect(cx - 11, cy + 10, 22, 3,  C_WHITE);
+  gfx->fillRect(cx - 2,  cy + 6,  4,  4,  C_YELLOW);
 }
 
 void drawTopBar() {
@@ -223,15 +238,39 @@ void drawTopBar() {
   }
   Ui::text(PILL_X, 8, 1, C_GREY, C_BLACK, left);
 
+  // Visual page dots centred in the top bar whenever there are multiple pages.
+  const int pages = pageCount();
+  if (pages > 1) {
+    const int16_t step = 12;
+    const int16_t x0 = gfx->width() / 2 - (pages - 1) * step / 2;
+    for (int p = 0; p < pages; p++) {
+      if (p == curPage) gfx->fillCircle(x0 + p * step, 11, 3, C_YELLOW);
+      else gfx->drawCircle(x0 + p * step, 11, 3, C_DKGREY);
+    }
+  }
+
   char right[20];
   snprintf(right, sizeof(right), "LIGHT %3d%%", Hal::backlight() * 100 / BL_MAX);
   Ui::text(PILL_X + PILL_W - Ui::textWidth(right, 1), 8, 1, C_GREY, C_BLACK, right);
   shownBacklight = Hal::backlight();
 }
 
+void drawPageArrows() {
+  const int16_t ay = GRID_Y0 + CARD_H + GAP_Y / 2;
+  gfx->fillRect(0, ay - 8, TOP_X0 - 1, 16, C_BLACK);
+  gfx->fillRect(TOP_X0 + PILL_W + 1, ay - 8, gfx->width() - (TOP_X0 + PILL_W + 1), 16, C_BLACK);
+  if (curPage > 0) {
+    gfx->fillTriangle(4, ay, 11, ay - 6, 11, ay + 6, C_GREY);
+  }
+  if (curPage + 1 < pageCount()) {
+    gfx->fillTriangle(gfx->width() - 5, ay, gfx->width() - 12, ay - 6, gfx->width() - 12, ay + 6, C_GREY);
+  }
+}
+
 void drawGameCard(int i) {
+  if (i < pageStart(curPage) || i >= pageEnd(curPage)) return;
   int16_t x, y;
-  cardPos(i, x, y);
+  cardPos(i - pageStart(curPage), x, y);
   const bool sel = (i == selected);
   const uint16_t bg = sel ? C_NAVY : C_BLACK;
 
@@ -255,10 +294,19 @@ void drawGameCard(int i) {
     case 5: drawTetrisIcon(cx, cy); break;
     case 6: drawPacmanIcon(cx, cy, bg); break;
     case 7: drawInvadersIcon(cx, cy); break;
+    case 8: drawRacerIcon(cx, cy); break;
   }
 
   const char *name = kGames[i].name;
   Ui::text(x + (CARD_W - Ui::textWidth(name, 1)) / 2, y + CARD_H - 13, 1, sel ? C_YELLOW : C_GREY, bg, name);
+}
+
+void drawGridPage() {
+  gfx->fillRect(0, GRID_Y0, gfx->width(), PILL_Y - GRID_Y0, C_BLACK);
+  for (int i = pageStart(curPage); i < pageEnd(curPage); i++) {
+    drawGameCard(i);
+  }
+  drawPageArrows();
 }
 
 void drawDifficultyPill() {
@@ -289,17 +337,25 @@ void drawDifficultyPill() {
   Ui::text(PILL_X + PILL_W - 14 - Ui::textWidth(buf, 2), PILL_Y + 5, 2, col, bg, buf);
 }
 
-void drawSlot(int i) {
-  if (i < kGameCount) drawGameCard(i);
-  else drawDifficultyPill();
-}
-
 void select(int next) {
   if (next == selected) return;
   const int old = selected;
+  const int oldPage = curPage;
   selected = next;
-  drawSlot(old);
-  drawSlot(selected);
+  if (selected < kGameCount) {
+    curPage = selected / PER_PAGE;
+    lastGameSel = selected;
+  }
+
+  if (curPage != oldPage) {
+    drawGridPage();
+    if (old == kGameCount || selected == kGameCount) drawDifficultyPill();
+  } else {
+    if (old < kGameCount) drawGameCard(old);
+    else drawDifficultyPill();
+    if (selected < kGameCount) drawGameCard(selected);
+    else drawDifficultyPill();
+  }
   drawTopBar();
 }
 
@@ -333,9 +389,10 @@ void menuBegin() {
   difficulty();
   backlightChanged = false;
   blHoldDir = 0;
+  if (selected < kGameCount) curPage = selected / PER_PAGE;
   gfx->fillScreen(C_BLACK);
   drawTopBar();
-  for (int i = 0; i < kGameCount; i++) drawGameCard(i);
+  drawGridPage();
   drawDifficultyPill();
 }
 
@@ -375,23 +432,46 @@ int menuUpdate(uint32_t now) {
   }
   if (shownBacklight != Hal::backlight()) drawTopBar();
 
-  if (selected < kGameCount) {  // Full 4x2 game grid
-    const int row = selected / 4;
-    const int col = selected % 4;
-    if (Input::pressed(BTN_LEFT)) select(row * 4 + (col + 3) % 4);
-    else if (Input::pressed(BTN_RIGHT)) select(row * 4 + (col + 1) % 4);
-    else if (Input::pressed(BTN_DOWN)) {
-      if (row == 0) {
-        select(selected + 4);
+  if (selected < kGameCount) {
+    const int start = pageStart(curPage);
+    const int end = pageEnd(curPage);
+    const int local = selected - start;
+    const int row = local / COLS;
+    const int col = local % COLS;
+    const int pages = pageCount();
+
+    if (Input::pressed(BTN_RIGHT)) {
+      if (col + 1 < COLS && selected + 1 < end) {
+        select(selected + 1);
+      } else if (pages > 1) {
+        const int nextPage = (curPage + 1) % pages;
+        const int target = pageStart(nextPage) + row * COLS;
+        select(target < pageEnd(nextPage) ? target : pageStart(nextPage));
       } else {
-        lastCol = col;
+        select(start + row * COLS);
+      }
+    } else if (Input::pressed(BTN_LEFT)) {
+      if (col > 0) {
+        select(selected - 1);
+      } else if (pages > 1) {
+        const int prevPage = (curPage + pages - 1) % pages;
+        const int target = pageStart(prevPage) + row * COLS + (COLS - 1);
+        select(min(target, pageEnd(prevPage) - 1));
+      } else {
+        select(min(start + row * COLS + (COLS - 1), end - 1));
+      }
+    } else if (Input::pressed(BTN_DOWN)) {
+      if (row == 0 && selected + COLS < end) {
+        select(selected + COLS);
+      } else {
+        lastGameSel = selected;
         select(kGameCount);
       }
     } else if (Input::pressed(BTN_UP)) {
       if (row == 1) {
-        select(selected - 4);
+        select(selected - COLS);
       } else {
-        lastCol = col;
+        lastGameSel = selected;
         select(kGameCount);
       }
     }
@@ -402,7 +482,6 @@ int menuUpdate(uint32_t now) {
   // On the difficulty pill
   if (Input::pressed(BTN_LEFT)) changeDifficulty(-1);
   if (Input::pressed(BTN_RIGHT) || Input::actionClick()) changeDifficulty(+1);
-  if (Input::pressed(BTN_UP)) select(4 + lastCol);
-  if (Input::pressed(BTN_DOWN)) select(lastCol);
+  if (Input::pressed(BTN_UP) || Input::pressed(BTN_DOWN)) select(lastGameSel);
   return -1;
 }

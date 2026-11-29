@@ -34,6 +34,9 @@ bool pacmanUpdate(uint32_t now);
 void invadersBegin();
 bool invadersUpdate(uint32_t now);
 
+void racerBegin();
+bool racerUpdate(uint32_t now);
+
 void menuBegin();
 int menuUpdate(uint32_t now);  // index into kGames to launch, or -1
 

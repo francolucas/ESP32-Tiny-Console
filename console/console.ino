@@ -19,6 +19,7 @@
     Tetris   : LEFT/RIGHT move, DOWN soft drop, UP or Action rotates
     Pac-Man  : D-pad steers through the maze
     Invaders : LEFT/RIGHT move, UP or Action shoots, DOWN pauses
+    Racer    : LEFT/RIGHT steer, UP turbo, DOWN brake, Action pauses
 */
 
 #include "hal.h"
@@ -33,6 +34,7 @@ const Game kGames[] = {
   {"TETRIS", "best_tetris", tetrisBegin, tetrisUpdate},
   {"PACMAN", "best_pac", pacmanBegin, pacmanUpdate},
   {"INVADERS", "best_inv", invadersBegin, invadersUpdate},
+  {"RACER", "best_race", racerBegin, racerUpdate},
 };
 const int kGameCount = sizeof(kGames) / sizeof(kGames[0]);
 

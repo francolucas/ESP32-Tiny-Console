@@ -23,7 +23,9 @@
 | Space Invaders | D-pad LEFT / RIGHT | Move laser cannon |
 | Space Invaders | Action button, or UP | Fire laser |
 | Space Invaders | DOWN | Pause / resume |
-| Snake / Breakout / Frogger / Pac-Man | Action button | Pause / resume |
+| Racer | D-pad LEFT / RIGHT | Steer (auto-accelerates) |
+| Racer | D-pad UP / DOWN | Turbo boost / Brake |
+| Snake / Breakout / Frogger / Pac-Man / Racer | Action button | Pause / resume |
 | Any game | Hold Action button for 2 s | Back to the menu |
 | Game over | Action button | Play again |
 
@@ -45,8 +47,9 @@ High scores, brightness and difficulty are stored in flash (NVS), so they surviv
 | Tetris drop speed / ghost | 850→260 ms / on | 600→120 ms / on | 380→75 ms / off |
 | Pac-Man ghosts / lives / fright | 3 / 5 / 9 s | 4 / 3 / 6.5 s | 4 / 3 / 4 s |
 | Space Invaders march / lives / shots | 560→110 ms / 5 / 2 | 430→75 ms / 3 / 2 | 320→55 ms / 3 / 1 |
+| Racer start / checkpoint / cars | 45 s / +20 s / 3 | 35 s / +16 s / 4 | 28 s / +13 s / 5 |
 
-To fine-tune, edit the `kTuning` table at the top of `console/snake.cpp`, `console/breakout.cpp`, `console/flappy.cpp`, `console/game2048.cpp`, `console/frogger.cpp`, `console/tetris.cpp`, `console/pacman.cpp` or `console/invaders.cpp`.
+To fine-tune, edit the `kTuning` table at the top of `console/snake.cpp`, `console/breakout.cpp`, `console/flappy.cpp`, `console/game2048.cpp`, `console/frogger.cpp`, `console/tetris.cpp`, `console/pacman.cpp`, `console/invaders.cpp` or `console/racer.cpp`.
 
 ## Adding a game
 
