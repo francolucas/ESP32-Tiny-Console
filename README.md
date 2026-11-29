@@ -23,6 +23,40 @@ make monitor    # optional: serial log at 115200
 
 The first build downloads the exact ESP32 core and display library pinned in [`console/sketch.yaml`](console/sketch.yaml), so every machine builds the same firmware.
 
+## Wiring
+
+```text
+   1.69" ST7789V2 TFT           ESP32-C3 Super Mini
+  ┌──────────────────┐          ┌───[ USB-C ]───┐
+  │  GND ──► GND     │          │   (top view)  │
+  │  VCC ──► 3.3V    │          │               │
+  │  SCL ────────────┼──────────┤ 5          5V │  (unused)
+  │                  │          │               │
+  │  SDA ────────────┼──────────┤ 6         GND ├──► GND rail (TFT, KY-040, D-pad)
+  │                  │          │               │
+  │  RES ────────────┼──────────┤ 7         3V3 ├──► 3.3V rail (TFT VCC, KY-040 +)
+  │                  │          │               │
+  │  DC  ────────────┼──────────┤ 8           4 ├───[ RIGHT ]───► GND
+  │                  │          │               │
+  │  CS  ────────────┼──────────┤ 9           3 ├───[ DOWN  ]───► GND
+  │                  │          │               │          ┌───────────────┐
+  │  BLK ────────────┼──────────┤ 10          2 ├──────────┤ CLK           │
+  └──────────────────┘          │               │          │               │
+   GND ◄───[ LEFT ]─────────────┤ 20          1 ├──────────┤ DT    KY-040  │
+                                │               │          │       Encoder │
+   GND ◄───[  UP  ]─────────────┤ 21          0 ├──────────┤ SW            │
+                                └───────────────┘          │               │
+                                                           │ +   ──► 3.3V  │
+                                                           │ GND ──► GND   │
+                                                           └───────────────┘
+```
+
+- **Power:** Both the ST7789V2 display and the KY-040 encoder run on **3.3V** (not 5V).
+- **Buttons:** Each D-pad switch (`UP`, `DOWN`, `LEFT`, `RIGHT`) connects its GPIO directly to `GND` using internal `INPUT_PULLUP` — no external resistors needed.
+- **Boot pins:** Don't hold **UP** (GPIO21) during reset, and let the encoder rest in a detent (GPIO2 HIGH) at boot. GPIO8 also drives the onboard LED, so it flickers during SPI traffic.
+
+See [`docs/hardware.md`](docs/hardware.md) for the full pin table, display settings, and `hwtest` bring-up checklist.
+
 ## Commands
 
 | Command | What it does |
