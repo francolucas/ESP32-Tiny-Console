@@ -12,6 +12,7 @@ Arduino_GFX *gfx = new Arduino_ST7789(bus, PIN_TFT_RST, TFT_ROTATION, TFT_IPS, T
 // =====================================================================
 //  HAL
 // =====================================================================
+uint16_t Hal::scratchBuf[Hal::SCRATCH_PIXELS];
 static Preferences prefs;
 static int blLevel = BL_MAX;
 

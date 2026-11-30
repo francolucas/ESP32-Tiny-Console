@@ -51,8 +51,8 @@ struct OppCar {
   bool passed;
 };
 
-// Static strip buffer so we render road + cars + player car with zero flicker.
-uint16_t stripBuf[SCREEN_W * STRIP_H];
+// Reuse the shared HAL scratch buffer (280 * 28 = 7,840 px <= SCRATCH_PIXELS).
+static uint16_t *const stripBuf = Hal::scratchBuf;
 
 float playerX;           // -1.5 .. +1.5 (road edges are at +/- 1.0)
 float speed;             // world units / sec

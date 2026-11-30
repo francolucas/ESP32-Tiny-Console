@@ -143,30 +143,117 @@ void drawHud(const char *status = nullptr) {
   }
 }
 
-void drawTile(int r, int c) {
+void drawTileTo(Arduino_GFX &dst, int r, int c, int16_t offX, int16_t offY) {
   if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return;
-  const int16_t x = ORIGIN_X + c * CELL;
-  const int16_t y = ORIGIN_Y + r * CELL;
+  const int16_t x = offX + c * CELL;
+  const int16_t y = offY + r * CELL;
   const char ch = maze[r][c];
-  gfx->fillRect(x, y, CELL, CELL, C_BLACK);
+  dst.fillRect(x, y, CELL, CELL, C_BLACK);
 
   if (ch == '#') {
-    gfx->fillRoundRect(x + 1, y + 1, CELL - 2, CELL - 2, 3, C_WALL);
-    gfx->fillRect(x + 3, y + 3, CELL - 6, CELL - 6, C_NAVY);
+    dst.fillRoundRect(x + 1, y + 1, CELL - 2, CELL - 2, 3, C_WALL);
+    dst.fillRect(x + 3, y + 3, CELL - 6, CELL - 6, C_NAVY);
   } else if (ch == '-') {
-    gfx->fillRect(x, y + CELL / 2 - 1, CELL, 3, C_PINK);
+    dst.fillRect(x, y + CELL / 2 - 1, CELL, 3, C_PINK);
   } else if (ch == '.') {
-    gfx->fillRect(x + CELL / 2 - 1, y + CELL / 2 - 1, 2, 2, C_PELLET);
+    dst.fillRect(x + CELL / 2 - 1, y + CELL / 2 - 1, 2, 2, C_PELLET);
   } else if (ch == 'o') {
     const bool big = ((animTick / 12) & 1) == 0;
-    gfx->fillCircle(x + CELL / 2, y + CELL / 2, big ? 3 : 2, C_PELLET);
+    dst.fillCircle(x + CELL / 2, y + CELL / 2, big ? 3 : 2, C_PELLET);
   }
+}
+
+void drawTile(int r, int c) {
+  drawTileTo(*gfx, r, c, ORIGIN_X, ORIGIN_Y);
 }
 
 void drawAllTiles() {
   for (int r = 0; r < ROWS; r++) {
     for (int c = 0; c < COLS; c++) drawTile(r, c);
   }
+}
+
+void drawPacManTo(Arduino_GFX &dst, int16_t sx, int16_t sy) {
+  dst.fillCircle(sx, sy, SPRITE_R, C_YELLOW);
+  const bool mouthOpen = ((animTick / 5) & 1) == 0;
+  if (!mouthOpen) return;
+
+  const int16_t r = SPRITE_R + 1;
+  switch (pacDir) {
+    case 0: dst.fillTriangle(sx, sy, sx + r, sy - 4, sx + r, sy + 4, C_BLACK); break;  // RIGHT
+    case 1: dst.fillTriangle(sx, sy, sx - 4, sy + r, sx + 4, sy + r, C_BLACK); break;  // DOWN
+    case 2: dst.fillTriangle(sx, sy, sx - r, sy - 4, sx - r, sy + 4, C_BLACK); break;  // LEFT
+    case 3: dst.fillTriangle(sx, sy, sx - 4, sy - r, sx + 4, sy - r, C_BLACK); break;  // UP
+  }
+}
+
+void drawGhostTo(Arduino_GFX &dst, const Ghost &g, int16_t sx, int16_t sy, uint32_t now) {
+  uint16_t col = g.color;
+  bool scared = false;
+  if (g.frightened && now < frightUntilMs) {
+    scared = true;
+    const bool flash = (frightUntilMs - now < 2000) && (((animTick / 6) & 1) == 0);
+    col = flash ? C_WHITE : C_BLUE;
+  }
+
+  // Rounded dome + skirt
+  dst.fillCircle(sx, sy - 1, SPRITE_R - 1, col);
+  dst.fillRect(sx - SPRITE_R + 1, sy - 1, (SPRITE_R - 1) * 2 + 1, SPRITE_R + 1, col);
+  dst.drawPixel(sx - 2, sy + SPRITE_R - 1, C_BLACK);
+  dst.drawPixel(sx + 2, sy + SPRITE_R - 1, C_BLACK);
+
+  if (scared) {
+    const uint16_t face = (col == C_WHITE) ? C_RED : C_WHITE;
+    dst.fillRect(sx - 3, sy - 2, 2, 2, face);
+    dst.fillRect(sx + 1, sy - 2, 2, 2, face);
+    dst.drawFastHLine(sx - 2, sy + 2, 5, face);
+  } else {
+    dst.fillRect(sx - 3, sy - 3, 3, 3, C_WHITE);
+    dst.fillRect(sx + 1, sy - 3, 3, 3, C_WHITE);
+    const int8_t ex = kDx[g.dir], ey = kDy[g.dir];
+    dst.drawPixel(sx - 2 + ex, sy - 2 + ey, C_BLACK);
+    dst.drawPixel(sx + 2 + ex, sy - 2 + ey, C_BLACK);
+  }
+}
+
+// Atomically composites tiles + overlapping sprites into ScratchCanvas and pushes in one SPI burst.
+void renderPatch(int16_t bx0, int16_t by0, int16_t bx1, int16_t by1, uint32_t now) {
+  const int16_t mazeW = COLS * CELL;
+  const int16_t mazeH = ROWS * CELL;
+  bx0 = max<int16_t>(0, bx0);
+  by0 = max<int16_t>(0, by0);
+  bx1 = min<int16_t>(mazeW, bx1);
+  by1 = min<int16_t>(mazeH, by1);
+  const int16_t bw = bx1 - bx0;
+  const int16_t bh = by1 - by0;
+  if (bw <= 0 || bh <= 0 || (int)bw * bh > Hal::SCRATCH_PIXELS) return;
+
+  ScratchCanvas sc(bw, bh);
+  const int c0 = max(0, bx0 / CELL);
+  const int c1 = min(COLS - 1, (bx1 - 1) / CELL);
+  const int r0 = max(0, by0 / CELL);
+  const int r1 = min(ROWS - 1, (by1 - 1) / CELL);
+  for (int r = r0; r <= r1; r++) {
+    for (int c = c0; c <= c1; c++) {
+      drawTileTo(sc, r, c, -bx0, -by0);
+    }
+  }
+
+  const int16_t px = (int16_t)lroundf(pacX);
+  const int16_t py = (int16_t)lroundf(pacY);
+  if (px + SPRITE_R + 1 >= bx0 && px - SPRITE_R - 1 < bx1 &&
+      py + SPRITE_R + 1 >= by0 && py - SPRITE_R - 1 < by1) {
+    drawPacManTo(sc, px - bx0, py - by0);
+  }
+  for (int i = 0; i < ghostCount; i++) {
+    const int16_t gx = (int16_t)lroundf(ghosts[i].x);
+    const int16_t gy = (int16_t)lroundf(ghosts[i].y);
+    if (gx + SPRITE_R + 1 >= bx0 && gx - SPRITE_R - 1 < bx1 &&
+        gy + SPRITE_R + 1 >= by0 && gy - SPRITE_R - 1 < by1) {
+      drawGhostTo(sc, ghosts[i], gx - bx0, gy - by0, now);
+    }
+  }
+  sc.push(ORIGIN_X + bx0, ORIGIN_Y + by0);
 }
 
 void restoreTilesUnder(int16_t mx, int16_t my) {
@@ -180,51 +267,18 @@ void restoreTilesUnder(int16_t mx, int16_t my) {
   }
 }
 
-void drawPacMan(int16_t mx, int16_t my) {
-  const int16_t sx = ORIGIN_X + mx;
-  const int16_t sy = ORIGIN_Y + my;
-  gfx->fillCircle(sx, sy, SPRITE_R, C_YELLOW);
-  const bool mouthOpen = ((animTick / 5) & 1) == 0;
-  if (!mouthOpen) return;
-
-  const int16_t r = SPRITE_R + 1;
-  switch (pacDir) {
-    case 0: gfx->fillTriangle(sx, sy, sx + r, sy - 4, sx + r, sy + 4, C_BLACK); break;  // RIGHT
-    case 1: gfx->fillTriangle(sx, sy, sx - 4, sy + r, sx + 4, sy + r, C_BLACK); break;  // DOWN
-    case 2: gfx->fillTriangle(sx, sy, sx - r, sy - 4, sx - r, sy + 4, C_BLACK); break;  // LEFT
-    case 3: gfx->fillTriangle(sx, sy, sx - 4, sy - r, sx + 4, sy - r, C_BLACK); break;  // UP
+void flushActorPatch(int16_t oldX, int16_t oldY, int16_t newX, int16_t newY, uint32_t now) {
+  const int16_t pad = SPRITE_R + 2;
+  if (oldX < -100) {
+    renderPatch(newX - pad, newY - pad, newX + pad + 1, newY + pad + 1, now);
+    return;
   }
-}
-
-void drawGhost(const Ghost &g, uint32_t now) {
-  const int16_t sx = ORIGIN_X + (int16_t)lroundf(g.x);
-  const int16_t sy = ORIGIN_Y + (int16_t)lroundf(g.y);
-  uint16_t col = g.color;
-  bool scared = false;
-  if (g.frightened && now < frightUntilMs) {
-    scared = true;
-    const bool flash = (frightUntilMs - now < 2000) && (((animTick / 6) & 1) == 0);
-    col = flash ? C_WHITE : C_BLUE;
-  }
-
-  // Rounded dome + skirt
-  gfx->fillCircle(sx, sy - 1, SPRITE_R - 1, col);
-  gfx->fillRect(sx - SPRITE_R + 1, sy - 1, (SPRITE_R - 1) * 2 + 1, SPRITE_R + 1, col);
-  // Scalloped bottom notches
-  gfx->drawPixel(sx - 2, sy + SPRITE_R - 1, C_BLACK);
-  gfx->drawPixel(sx + 2, sy + SPRITE_R - 1, C_BLACK);
-
-  if (scared) {
-    const uint16_t face = (col == C_WHITE) ? C_RED : C_WHITE;
-    gfx->fillRect(sx - 3, sy - 2, 2, 2, face);
-    gfx->fillRect(sx + 1, sy - 2, 2, 2, face);
-    gfx->drawFastHLine(sx - 2, sy + 2, 5, face);
+  if (abs(newX - oldX) <= 24 && abs(newY - oldY) <= 24) {
+    renderPatch(min(oldX, newX) - pad, min(oldY, newY) - pad,
+                max(oldX, newX) + pad + 1, max(oldY, newY) + pad + 1, now);
   } else {
-    gfx->fillRect(sx - 3, sy - 3, 3, 3, C_WHITE);
-    gfx->fillRect(sx + 1, sy - 3, 3, 3, C_WHITE);
-    const int8_t ex = kDx[g.dir], ey = kDy[g.dir];
-    gfx->drawPixel(sx - 2 + ex, sy - 2 + ey, C_BLACK);
-    gfx->drawPixel(sx + 2 + ex, sy - 2 + ey, C_BLACK);
+    renderPatch(oldX - pad, oldY - pad, oldX + pad + 1, oldY + pad + 1, now);
+    renderPatch(newX - pad, newY - pad, newX + pad + 1, newY + pad + 1, now);
   }
 }
 
@@ -269,25 +323,29 @@ void loadMaze() {
 }
 
 void drawSprites(uint32_t now) {
-  restoreTilesUnder(pacDrawnX, pacDrawnY);
-  for (int i = 0; i < ghostCount; i++) restoreTilesUnder(ghosts[i].drawnX, ghosts[i].drawnY);
-
-  // Also keep blinking power pellets animated.
+  // Keep blinking power pellets animated (using renderPatch so overlapping sprites never blink).
   if ((animTick % 12) == 0) {
     for (int r = 0; r < ROWS; r++) {
       for (int c = 0; c < COLS; c++) {
-        if (maze[r][c] == 'o') drawTile(r, c);
+        if (maze[r][c] == 'o') {
+          renderPatch(c * CELL, r * CELL, (c + 1) * CELL, (r + 1) * CELL, now);
+        }
       }
     }
   }
 
-  pacDrawnX = (int16_t)lroundf(pacX);
-  pacDrawnY = (int16_t)lroundf(pacY);
-  drawPacMan(pacDrawnX, pacDrawnY);
+  const int16_t px = (int16_t)lroundf(pacX);
+  const int16_t py = (int16_t)lroundf(pacY);
+  flushActorPatch(pacDrawnX, pacDrawnY, px, py, now);
+  pacDrawnX = px;
+  pacDrawnY = py;
+
   for (int i = 0; i < ghostCount; i++) {
-    ghosts[i].drawnX = (int16_t)lroundf(ghosts[i].x);
-    ghosts[i].drawnY = (int16_t)lroundf(ghosts[i].y);
-    drawGhost(ghosts[i], now);
+    const int16_t gx = (int16_t)lroundf(ghosts[i].x);
+    const int16_t gy = (int16_t)lroundf(ghosts[i].y);
+    flushActorPatch(ghosts[i].drawnX, ghosts[i].drawnY, gx, gy, now);
+    ghosts[i].drawnX = gx;
+    ghosts[i].drawnY = gy;
   }
 }
 
@@ -360,7 +418,6 @@ void movePacMan(uint32_t now) {
     } else {
       addScore(10);
     }
-    drawTile(er, ec);
     drawHud();
   }
 }
@@ -455,16 +512,23 @@ void moveGhost(Ghost &g, int index, uint32_t now) {
   g.x += kDx[g.dir] * spd;
   g.y += kDy[g.dir] * spd;
 
-  // Check if we crossed or hit tile centre -> make a decision.
-  const bool crossedX = (kDx[g.dir] > 0 && prevX <= cx && g.x >= cx) ||
-                        (kDx[g.dir] < 0 && prevX >= cx && g.x <= cx);
-  const bool crossedY = (kDy[g.dir] > 0 && prevY <= cy && g.y >= cy) ||
-                        (kDy[g.dir] < 0 && prevY >= cy && g.y <= cy);
+  // Trigger a turn decision only when strictly crossing into the tile centre (not when leaving it).
+  const bool crossedX = (kDx[g.dir] > 0 && prevX < cx && g.x >= cx) ||
+                        (kDx[g.dir] < 0 && prevX > cx && g.x <= cx);
+  const bool crossedY = (kDy[g.dir] > 0 && prevY < cy && g.y >= cy) ||
+                        (kDy[g.dir] < 0 && prevY > cy && g.y <= cy);
   if (crossedX || crossedY) {
+    const float rem = crossedX ? fabsf(g.x - cx) : fabsf(g.y - cy);
     g.x = cx;
     g.y = cy;
     chooseGhostDir(g, index, r, c, now);
-  } else if (isWallForGhost(r + kDy[g.dir], c + kDx[g.dir], false)) {
+    if (!isWallForGhost(r + kDy[g.dir], c + kDx[g.dir], false)) {
+      g.x += kDx[g.dir] * rem;
+      g.y += kDy[g.dir] * rem;
+    }
+  } else if (isWallForGhost(r + kDy[g.dir], c + kDx[g.dir], false) &&
+             ((kDx[g.dir] > 0 && g.x > cx) || (kDx[g.dir] < 0 && g.x < cx) ||
+              (kDy[g.dir] > 0 && g.y > cy) || (kDy[g.dir] < 0 && g.y < cy))) {
     g.x = cx;
     g.y = cy;
     chooseGhostDir(g, index, r, c, now);

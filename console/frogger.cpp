@@ -85,11 +85,15 @@ void saveBest() {
   bestDirty = false;
 }
 
-void fillClamped(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color) {
+void fillClampedTo(Arduino_GFX &dst, int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color) {
   if (w <= 0 || h <= 0) return;
   const int16_t x0 = max<int16_t>(0, x);
-  const int16_t x1 = min<int16_t>(gfx->width(), x + w);
-  if (x1 > x0) gfx->fillRect(x0, y, x1 - x0, h, color);
+  const int16_t x1 = min<int16_t>(dst.width(), x + w);
+  if (x1 > x0) dst.fillRect(x0, y, x1 - x0, h, color);
+}
+
+void fillClamped(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color) {
+  fillClampedTo(*gfx, x, y, w, h, color);
 }
 
 void drawHud(const char *status = nullptr) {
@@ -118,10 +122,14 @@ void drawVehicle(int16_t x, int16_t y, int16_t w, int8_t dir, uint16_t color) {
   fillClamped(hlX, y + OBJ_H - 5, 2, 3, C_WHITE);
 }
 
+void drawLogTo(Arduino_GFX &dst, int16_t x, int16_t y, int16_t w) {
+  fillClampedTo(dst, x, y, w, OBJ_H, C_LOG);
+  fillClampedTo(dst, x + 2, y + 2, w - 4, 2, C_LOG_HI);
+  fillClampedTo(dst, x + 4, y + OBJ_H - 4, w - 8, 2, C_LOG_HI);
+}
+
 void drawLog(int16_t x, int16_t y, int16_t w) {
-  fillClamped(x, y, w, OBJ_H, C_LOG);
-  fillClamped(x + 2, y + 2, w - 4, 2, C_LOG_HI);
-  fillClamped(x + 4, y + OBJ_H - 4, w - 8, 2, C_LOG_HI);
+  drawLogTo(*gfx, x, y, w);
 }
 
 void drawTree(int col, int16_t y) {
@@ -157,24 +165,39 @@ void drawLaneObject(const Lane &ln, const LaneObj &o, int16_t y) {
   else if (ln.type == RIVER) drawLog(o.drawnX, y + OBJ_Y_OFF, o.w);
 }
 
-void drawFrogAt(int16_t x, int r) {
-  const int16_t y = laneTop(r) + (LANE_H - FROG_SZ) / 2;
+void drawFrogTo(Arduino_GFX &dst, int16_t x, int16_t y) {
   // Tucked legs
-  fillClamped(x, y + 3, 3, 4, C_DKGREEN);
-  fillClamped(x + FROG_SZ - 3, y + 3, 3, 4, C_DKGREEN);
-  fillClamped(x, y + FROG_SZ - 6, 3, 5, C_DKGREEN);
-  fillClamped(x + FROG_SZ - 3, y + FROG_SZ - 6, 3, 5, C_DKGREEN);
+  fillClampedTo(dst, x, y + 3, 3, 4, C_DKGREEN);
+  fillClampedTo(dst, x + FROG_SZ - 3, y + 3, 3, 4, C_DKGREEN);
+  fillClampedTo(dst, x, y + FROG_SZ - 6, 3, 5, C_DKGREEN);
+  fillClampedTo(dst, x + FROG_SZ - 3, y + FROG_SZ - 6, 3, 5, C_DKGREEN);
   // Main green body
-  fillClamped(x + 2, y + 2, FROG_SZ - 4, FROG_SZ - 4, C_GREEN);
+  fillClampedTo(dst, x + 2, y + 2, FROG_SZ - 4, FROG_SZ - 4, C_GREEN);
   // Eyes oriented toward last hop direction
   int16_t ex1 = x + 3, ey1 = y + 2, ex2 = x + FROG_SZ - 6, ey2 = y + 2;
   if (frogFace == 2) { ey1 = ey2 = y + FROG_SZ - 5; }
   else if (frogFace == 1) { ex1 = ex2 = x + FROG_SZ - 5; ey1 = y + 3; ey2 = y + FROG_SZ - 6; }
   else if (frogFace == 3) { ex1 = ex2 = x + 2; ey1 = y + 3; ey2 = y + FROG_SZ - 6; }
-  fillClamped(ex1, ey1, 3, 3, C_WHITE);
-  fillClamped(ex2, ey2, 3, 3, C_WHITE);
-  fillClamped(ex1 + 1, ey1 + 1, 1, 1, C_BLACK);
-  fillClamped(ex2 + 1, ey2 + 1, 1, 1, C_BLACK);
+  fillClampedTo(dst, ex1, ey1, 3, 3, C_WHITE);
+  fillClampedTo(dst, ex2, ey2, 3, 3, C_WHITE);
+  fillClampedTo(dst, ex1 + 1, ey1 + 1, 1, 1, C_BLACK);
+  fillClampedTo(dst, ex2 + 1, ey2 + 1, 1, 1, C_BLACK);
+}
+
+void drawFrogAt(int16_t x, int r) {
+  drawFrogTo(*gfx, x, laneTop(r) + OBJ_Y_OFF);
+}
+
+// Atomically composites water + all logs + frog on a river lane into ScratchCanvas (zero blink).
+void renderRiverFrogLane(int r) {
+  const Lane &ln = lanes[r];
+  ScratchCanvas sc(gfx->width(), OBJ_H);
+  sc.fillRect(0, 0, sc.width(), OBJ_H, C_WATER);
+  for (int i = 0; i < ln.objCount; i++) {
+    drawLogTo(sc, ln.objs[i].drawnX, 0, ln.objs[i].w);
+  }
+  drawFrogTo(sc, frogDrawnX, 0);
+  sc.push(0, laneTop(r) + OBJ_Y_OFF);
 }
 
 void eraseFrogOld() {
@@ -393,22 +416,15 @@ void physicsFrame() {
   const int16_t w = gfx->width();
 
   // Carry the frog if riding a river log.
-  const int16_t oldFx = frogDrawnX;
   if (lanes[frogRow].type == RIVER) {
     frogX += lanes[frogRow].dir * lanes[frogRow].speed;
     if (frogX < -4 || frogX + FROG_SZ > w + 4) {
       die("carried off screen");
       return;
     }
-    const int16_t newFx = (int16_t)lroundf(frogX);
-    const int16_t fdx = newFx - oldFx;
-    if (fdx != 0) {
-      const int16_t fy = laneTop(frogRow) + OBJ_Y_OFF;
-      if (fdx > 0) fillClamped(oldFx, fy, fdx, FROG_SZ, C_WATER);
-      else fillClamped(newFx + FROG_SZ, fy, -fdx, FROG_SZ, C_WATER);
-    }
   }
 
+  const int16_t fx = (int16_t)lroundf(frogX);
   for (int r = 0; r < LANES; r++) {
     Lane &ln = lanes[r];
     if (ln.type == GRASS) continue;
@@ -416,6 +432,8 @@ void physicsFrame() {
     const uint16_t bg = (ln.type == ROAD) ? C_ROAD : C_WATER;
     const int16_t span = (ln.type == ROAD) ? (w + 70) : (w + ln.objs[0].w + 30);
     const int16_t leftBound = (ln.type == ROAD) ? -35 : -ln.objs[0].w;
+    const bool compositeFrog = (r == frogRow && ln.type == RIVER);
+    bool laneDirty = compositeFrog && (fx != frogDrawnX);
 
     for (int i = 0; i < ln.objCount; i++) {
       LaneObj &o = ln.objs[i];
@@ -425,24 +443,34 @@ void physicsFrame() {
 
       const int16_t nx = (int16_t)lroundf(o.x);
       if (nx == o.drawnX) continue;
+      laneDirty = true;
 
-      const int16_t dx = nx - o.drawnX;
-      if (abs(dx) >= o.w) {
-        fillClamped(o.drawnX, y + OBJ_Y_OFF, o.w, OBJ_H, bg);
-      } else if (dx > 0) {
-        fillClamped(o.drawnX, y + OBJ_Y_OFF, dx, OBJ_H, bg);
+      if (compositeFrog) {
+        o.drawnX = nx;
       } else {
-        fillClamped(nx + o.w, y + OBJ_Y_OFF, -dx, OBJ_H, bg);
+        const int16_t dx = nx - o.drawnX;
+        if (abs(dx) >= o.w) {
+          fillClamped(o.drawnX, y + OBJ_Y_OFF, o.w, OBJ_H, bg);
+        } else if (dx > 0) {
+          fillClamped(o.drawnX, y + OBJ_Y_OFF, dx, OBJ_H, bg);
+        } else {
+          fillClamped(nx + o.w, y + OBJ_Y_OFF, -dx, OBJ_H, bg);
+        }
+        o.drawnX = nx;
+        drawLaneObject(ln, o, y);
       }
-      o.drawnX = nx;
-      drawLaneObject(ln, o, y);
+    }
+
+    if (compositeFrog && laneDirty) {
+      frogDrawnX = fx;
+      frogDrawnRow = frogRow;
+      renderRiverFrogLane(r);
     }
   }
 
-  // Redraw frog on top (always on river lanes so moving logs never paint over it).
-  const int16_t fx = (int16_t)lroundf(frogX);
-  if (fx != frogDrawnX || lanes[frogRow].type == RIVER) {
-    if (fx != frogDrawnX && lanes[frogRow].type != RIVER) eraseFrogOld();
+  // Non-river frog redraw only if its horizontal position changed.
+  if (lanes[frogRow].type != RIVER && fx != frogDrawnX) {
+    eraseFrogOld();
     frogDrawnX = fx;
     frogDrawnRow = frogRow;
     drawFrogAt(frogDrawnX, frogRow);

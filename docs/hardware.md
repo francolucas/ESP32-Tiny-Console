@@ -9,11 +9,11 @@ ESP32-C3 Super Mini · 1.69" 240×280 ST7789V2 TFT · Action button · 4-button 
 | TFT SCLK            | SCL       | 5    | SPI through the GPIO matrix |
 | TFT MOSI            | SDA       | 6    | |
 | TFT reset           | RES       | 7    | |
-| TFT data/command    | DC        | 8    | Strapping pin; also drives the onboard LED, which flickers during SPI traffic |
+| *(unused)*          | —         | 8    | Strapping pin / onboard LED; left unconnected for cleaner SPI |
 | TFT chip select     | CS        | 9    | Strapping pin (BOOT button) |
 | TFT backlight       | BLK       | 10   | LEDC PWM, 5 kHz, 8-bit |
 | *(unused)*          | —         | 2    | Strapping pin (must be HIGH at reset); intentionally left unconnected |
-| *(unused)*          | —         | 1    | Free GPIO / ADC1_CH1 |
+| TFT data/command    | DC        | 1    | Moved off GPIO8 to avoid onboard LED load & strapping pin |
 | Action button       | —         | 0    | To GND, INPUT_PULLUP |
 | D-pad UP            | —         | 21   | To GND, INPUT_PULLUP. This is UART0 TX: don't hold it during reset |
 | D-pad RIGHT         | —         | 4    | To GND, INPUT_PULLUP |
@@ -30,7 +30,7 @@ The panel is a 1.69" 240×280 ST7789V2 with rounded glass corners. It's configur
 - `TFT_WIDTH` / `TFT_HEIGHT` / `TFT_ROTATION`.
 - `TFT_IPS`: flip this if the colours look inverted (for example, red shows as cyan).
 - `TFT_*_OFFSET*`: if the border is missing on one edge and there's noise on the opposite edge, the offset is wrong.
-- `TFT_SPI_HZ`: 20 MHz by default, for jumper wires.
+- `TFT_SPI_HZ`: 10 MHz by default, for clean signalling over breadboard jumper wires.
 
 If the backlight comes on but nothing is ever drawn, try the `Arduino_HWSPI` bus line that's commented out in the sketch.
 

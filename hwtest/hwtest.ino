@@ -36,7 +36,7 @@ constexpr uint8_t  TFT_ROW_OFFSET1 = 20;
 constexpr uint8_t  TFT_COL_OFFSET2 = 0;
 constexpr uint8_t  TFT_ROW_OFFSET2 = 20;
 constexpr int16_t  TFT_CORNER_INSET = 10;  // keeps corner markers / title clear of the rounded corners
-constexpr uint32_t TFT_SPI_HZ   = 20000000;  // conservative for jumper wires; try 40 MHz once stable
+constexpr uint32_t TFT_SPI_HZ   = 10000000;  // conservative for breadboard jumper wires
 
 // =====================================================================
 //  PIN MAP
@@ -44,7 +44,7 @@ constexpr uint32_t TFT_SPI_HZ   = 20000000;  // conservative for jumper wires; t
 constexpr uint8_t PIN_TFT_SCLK = 5;
 constexpr uint8_t PIN_TFT_MOSI = 6;
 constexpr uint8_t PIN_TFT_RST  = 7;
-constexpr uint8_t PIN_TFT_DC   = 8;   // also drives the Super Mini's onboard LED, so it flickers during SPI traffic
+constexpr uint8_t PIN_TFT_DC   = 1;   // off GPIO8 (onboard LED / strapping pin) for cleaner SPI
 constexpr uint8_t PIN_TFT_CS   = 9;
 constexpr uint8_t PIN_TFT_BLK  = 10;
 

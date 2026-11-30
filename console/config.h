@@ -12,7 +12,7 @@ constexpr uint8_t  TFT_COL_OFFSET1  = 0;    // 280 rows centred in the 320-row c
 constexpr uint8_t  TFT_ROW_OFFSET1  = 20;
 constexpr uint8_t  TFT_COL_OFFSET2  = 0;
 constexpr uint8_t  TFT_ROW_OFFSET2  = 20;
-constexpr uint32_t TFT_SPI_HZ       = 20000000;
+constexpr uint32_t TFT_SPI_HZ       = 10000000;
 constexpr int16_t  TFT_CORNER_INSET = 10;   // keep important pixels clear of the rounded glass corners
 
 // =====================================================================
@@ -21,7 +21,7 @@ constexpr int16_t  TFT_CORNER_INSET = 10;   // keep important pixels clear of th
 constexpr uint8_t PIN_TFT_SCLK = 5;
 constexpr uint8_t PIN_TFT_MOSI = 6;
 constexpr uint8_t PIN_TFT_RST  = 7;
-constexpr uint8_t PIN_TFT_DC   = 8;
+constexpr uint8_t PIN_TFT_DC   = 1;   // off GPIO8 (onboard LED / strapping pin) for cleaner SPI
 constexpr uint8_t PIN_TFT_CS   = 9;
 constexpr uint8_t PIN_TFT_BLK  = 10;
 

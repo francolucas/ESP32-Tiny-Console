@@ -36,21 +36,21 @@ The first build downloads the exact ESP32 core and display library pinned in [`c
   │                  │          │               │
   │  RES ────────────┼──────────┤ 7         3V3 ├──► 3.3V rail (TFT VCC)
   │                  │          │               │
-  │  DC  ────────────┼──────────┤ 8           4 ├───[ RIGHT  ]───► GND
+  │  DC  ──► GPIO1   │          │ 8           4 ├───[ RIGHT  ]───► GND
   │                  │          │               │
   │  CS  ────────────┼──────────┤ 9           3 ├───[  DOWN  ]───► GND
   │                  │          │               │
   │  BLK ────────────┼──────────┤ 10          2 │  (unused — strapping pin)
   └──────────────────┘          │               │
-   GND ◄───[ LEFT ]─────────────┤ 20          1 │  (unused)
+   GND ◄───[ LEFT ]─────────────┤ 20          1 ├──► TFT DC
                                 │               │
    GND ◄───[  UP  ]─────────────┤ 21          0 ├───[ ACTION ]───► GND
                                 └───────────────┘
 ```
 
-- **Power:** The ST7789V2 display runs on **3.3V** (not 5V).
+- **Power:** The ST7789V2 display runs on **3.3V** (not 5V). Run short, direct jumpers from `3V3` and `GND` to the display to avoid breadboard voltage dips.
 - **Buttons:** All 5 buttons (`UP`, `DOWN`, `LEFT`, `RIGHT`, `ACTION`) connect their GPIO directly to `GND` using internal `INPUT_PULLUP` — no external resistors needed.
-- **Boot pins:** **GPIO2** is intentionally left unused because it is a strapping pin that must stay HIGH at reset. Don't hold **UP** (GPIO21) during reset. GPIO8 also drives the onboard LED, so it flickers during SPI traffic.
+- **Boot pins:** **GPIO2** and **GPIO8** (onboard LED / strapping pin) are left unused for cleaner boot and SPI signalling. Don't hold **UP** (GPIO21) during reset.
 
 See [`docs/hardware.md`](docs/hardware.md) for the full pin table, display settings, and `hwtest` bring-up checklist.
 
